@@ -1,9 +1,9 @@
 {
- "updated": "2026-11-28T22:22:21Z",
+ "updated": "2026-11-28T22:23:11Z",
  "mail": {
   "https://mail.legalmachines.org": {
    "/static/app.js": "54a1a80ebae865a08ad28da4c659a6bda131c4afa178e9e6145ff2b906411b71",
-   "/static/app.css": "f82826bd55fe8c6d4f2efc32eef36aa6ada37ab0ae373efd7f896d09487c0407",
+   "/static/app.css": "ddad394d8581a32f3adc4b2784e0598d35b75e46079b2c2bbede7c11b3206f32",
    "/static/work.js": "3decfd915fc9ab0d8075c7d48663fdf73ed1c39e679e9f962eddafa595d3e704",
    "/static/work.css": "4c066c6ed558c654b8efa04c756b5bcb44e39c01d85a1179651510ffad3cff5d",
    "/static/deck.js": "a477ed307331a17a2caa153c42c11ec12e24f3c450608772440639e2046f53f1",
@@ -12,7 +12,7 @@
   },
   "https://mail.dzyza.com": {
    "/static/app.js": "54a1a80ebae865a08ad28da4c659a6bda131c4afa178e9e6145ff2b906411b71",
-   "/static/app.css": "f82826bd55fe8c6d4f2efc32eef36aa6ada37ab0ae373efd7f896d09487c0407",
+   "/static/app.css": "ddad394d8581a32f3adc4b2784e0598d35b75e46079b2c2bbede7c11b3206f32",
    "/static/work.js": "3decfd915fc9ab0d8075c7d48663fdf73ed1c39e679e9f962eddafa595d3e704",
    "/static/work.css": "4c066c6ed558c654b8efa04c756b5bcb44e39c01d85a1179651510ffad3cff5d",
    "/static/deck.js": "a477ed307331a17a2caa153c42c11ec12e24f3c450608772440639e2046f53f1",
