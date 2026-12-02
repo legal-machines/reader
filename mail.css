@@ -1162,6 +1162,8 @@ background:var(--c-surface-2);color:var(--c-text);text-decoration:none;corner-sh
 .wf-pin{fill:#ff9500}
 .wclock[hidden]{display:none}@media (max-width:1280px){.wclock .extra{display:none}}@media (max-width:840px),(max-height:500px) and (hover:none){.wclock{display:none}}
 
+.app-link{position:relative}.app-link .app-count{position:absolute;top:0;right:-2px;min-width:16px;height:16px;padding:0 var(--s-1);border-radius:var(--r-full);
+background:var(--c-danger);color:var(--c-on-danger);font-size:var(--t-2xs);font-weight:var(--w-medium);line-height:16px;text-align:center;pointer-events:none;corner-shape:round}
 .bell{position:relative}.bell .badge{position:absolute;top:4px;right:2px;min-width:16px;height:16px;padding:0 var(--s-1);border-radius:var(--r-full);background:var(--c-danger);
 color:var(--c-on-danger);font-size:var(--t-2xs);line-height:16px;text-align:center;corner-shape:round}
 
