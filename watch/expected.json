@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T13:49:02Z",
+ "updated": "2026-12-06T13:49:08Z",
  "mail": {
   "https://mail.legalmachines.org": {
    "/static/app.js": "40ad7d544321ef092e212f6f7e81c1b6cb5c2d9b04277723c12893d78b5e6160",
@@ -21,7 +21,7 @@
   }
  },
  "ds_required": {
-  "legalmachines.org": false,
+  "legalmachines.org": true,
   "dzyza.com": true
  }
 }
