@@ -619,6 +619,8 @@ transition:top var(--fast) var(--ease),font-size var(--fast) var(--ease),line-he
 .field:has(> input[type=date]) > span,.field:has(> input[type=datetime-local]) > span{top:0;font-size:var(--t-xs);line-height:16px}
 .field:focus-within > span{color:var(--c-primary)}
 .field input::placeholder,.field textarea::placeholder{color:transparent}.field:focus-within input::placeholder,.field:focus-within textarea::placeholder{color:var(--c-text-3)}
+
+.settings fieldset.choice{display:block;min-width:0}
 fieldset.choice{display:grid;gap:0;margin:0;padding:0;border:0}fieldset.choice legend{margin-bottom:var(--s-1);color:var(--c-text-2);font-size:var(--t-xs)}
 
 fieldset.choice label{display:flex;align-items:center;gap:var(--s-4);min-height:var(--h-md);cursor:pointer}
@@ -1098,6 +1100,8 @@ dialog.picture-editor{width:100vw;height:100dvh;border-radius:0}.pe-bar h2{displ
 .steps{padding-left:var(--s-7);padding-right:var(--s-4)}details.guide > summary{padding:0 var(--s-3) 0 var(--s-4)}details.guide > .hint{padding:0 var(--s-4) var(--s-4)}
 .settings{padding:var(--s-2) var(--s-2) var(--s-7)}.card{padding:var(--s-4)}
 .settings-layout{grid-template-columns:minmax(0,1fr);gap:0}.color-pick{grid-template-columns:repeat(auto-fill,28px)}
+
+:is(.settings,.board-settings) .form.inline .select-field{min-width:min(140px,100%)!important}
 .settings-nav{position:static;flex-direction:row;gap:var(--s-1);overflow-x:auto;padding:var(--s-1) var(--s-2) var(--s-2)}
 .settings-nav .page-title{display:none}.settings-nav a{min-height:var(--tap);padding:0 var(--s-3);background:var(--c-surface)}
 .form.inline > *{flex:1 1 auto}
