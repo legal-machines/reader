@@ -3,16 +3,15 @@
 for signs that someone other than GitHub Pages serves them. Two places that
 do not depend on each other run it: this server every 10 minutes
 (mail-reader-watch.timer), and GitHub Actions in legal-machines/reader every
-10 too (.github/workflows/watch.yml, started by cron-job.org, its own
-schedule of 15 a fallback; with watch/watch.py, a copy of this file).
+10 too (watch.yml starts watch-check.yml, with watch/watch.py, a copy of
+this file). cron-job.org starts watch.yml, with a 15 minute fallback.
 
   reader-watch.py server          on the host: the webmail's alert file
                                   (/var/lib/mail-status/reader-alert.json) and
                                   a note to each domain's postmaster on a change
-  reader-watch.py github FILE     in GitHub Actions: the run fails, and GitHub
-                                  mails the repository's owner; also checks the
-                                  webmail's static files against FILE, and our
-                                  public keys against keys.json beside it
+  reader-watch.py github FILE     the independent check, including the webmail
+                                  files and the public keys in keys.json
+  reader-watch.py notify RUN      notify the owner of an alarm in that run
   reader-watch.py expected        prints FILE for the webmail as deployed
                                   (scripts/watch-sync.sh, after deploy.sh)
 
@@ -43,8 +42,8 @@ A problem is any of these:
 A run ends in one of three states. ALARM: a problem. UNVERIFIED: no problem
 found, but a check could not be done (the network, a timeout, an API's limit
 or error, an answer that cannot be read, a file that cannot be fetched), so
-the run cannot say all is well; the GitHub run fails on it too (watch.yml),
-in a step of its own, so the host's run can tell it from a problem. OK: every
+the run cannot say all is well. The GitHub check fails at its own Verified
+step, so the host and the notification job can tell it from a problem. OK: every
 check was done and found nothing. A file that differs stays a problem when
 GitHub's history cannot be read: nothing then says a publish is on its way.
 """
@@ -78,7 +77,9 @@ SETTLING = 20 * 60        # GitHub Pages and raw.githubusercontent.com caches
 STATE = "/var/lib/mail-status/reader-watch.json"
 ALERT = "/var/lib/mail-status/reader-alert.json"
 PINS = "/var/lib/mail-status/reader-pins.json"  # what this Mac published last (publish.sh), sent here directly
-WATCH_RUNS = "https://api.github.com/repos/legal-machines/reader/actions/workflows/watch.yml/runs?per_page=10"
+RUNS = "https://api.github.com/repos/legal-machines/reader/actions/runs"
+WATCH_RUNS = RUNS + "?branch=main&status=completed&per_page=50"
+CHECK_PATH = ".github/workflows/watch-check.yml"
 KEYS_URL = "https://raw.githubusercontent.com/legal-machines/reader/main/watch/keys.json"
 ZBASE32 = "ybndrfg8ejkmcpqxot1uwisza345h769"
 
@@ -629,7 +630,7 @@ def write_public(path, text):
     os.replace(new, path)
 
 
-def tell_postmasters(problems, keys_wrong=False):
+def tell_postmasters(problems, keys_wrong, domains):
     try:
         with open("/etc/rspamd/local.d/known_token") as f:
             token = f.read().strip()
@@ -642,19 +643,22 @@ def tell_postmasters(problems, keys_wrong=False):
                  "fingerprints only against seal.<domain>/keys.html.\n" if keys_wrong else "") +
                 "\nUntil this clears, the webmail opens no encrypted message and adds no key by itself; each message offers "
                 "Open anyway. Look at the domain's registrar, deSEC and the GitHub repositories legal-machines/reader "
-                "and legal-machines/reader2 before opening encrypted mail. This note repeats once a day while a problem lasts.\n")
+                 "and legal-machines/reader2 before opening encrypted mail.\n")
     else:
         subject = "Seal: all clear again"
         text = "The Seal check finds nothing wrong again. The webmail opens encrypted messages as before.\n"
-    for domain in READERS:
+    sent = []
+    for domain in domains:
         message = (f"From: Mail server <postmaster@{domain}>\r\nTo: <postmaster@{domain}>\r\nSubject: {subject}\r\n"
                    f"Date: {email_date()}\r\nAuto-Submitted: auto-generated\r\n" + (f"X-Known-Sender: {token}\r\n" if token else "") +
                    "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + text.replace("\n", "\r\n"))
         try:
             with smtplib.SMTP("127.0.0.1", 25, timeout=20) as smtp:
                 smtp.sendmail(f"postmaster@{domain}", [f"postmaster@{domain}"], message.encode())
+                sent.append(domain)
         except (OSError, smtplib.SMTPException) as e:
             print(f"reader-watch: the note to postmaster@{domain} was not sent: {type(e).__name__}", file=sys.stderr)
+    return sent
 
 
 def email_date():
@@ -687,10 +691,11 @@ def run_server():
     # A run checks once, every 10 minutes (cron-job.org starts it), and fails
     # on a problem, or, at its step Verified, on a check it could not do. A
     # run cancelled while waiting its turn says nothing; three hours without
-    # a finished check means the watch itself was stopped.
+    # a finished check means the watch itself was stopped. The notification
+    # workflow can succeed during an outage. Only the actual checks count.
     try:
         runs = fetch_json(WATCH_RUNS).get("workflow_runs", [])
-        done = [r for r in runs if r.get("status") == "completed" and r.get("conclusion") in ("success", "failure")]
+        done = completed_checks(runs)
         if done and done[0].get("conclusion") == "failure":
             if github_unverified(done[0]):
                 unverified.append(f"the watcher at GitHub could not do every check: {done[0].get('html_url', '')}")
@@ -698,29 +703,30 @@ def run_server():
                 problems.append(f"the watcher at GitHub reports a problem: {done[0].get('html_url', '')}")
         last = max((parse_time(r.get("updated_at") or r.get("created_at")) for r in done), default=None)
         if last is None or now() - last >= 3 * 3600:
-            problems.append("the watcher at GitHub has finished no check for three hours: https://github.com/legal-machines/reader/actions/workflows/watch.yml")
+            problems.append("the watcher at GitHub has finished no check for three hours: https://github.com/legal-machines/reader/actions/workflows/watch-check.yml")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, urllib.error.URLError) as e:
         unverified.append(f"the runs of the watcher at GitHub could not be read ({type(e).__name__})")
     old = state.get("problems", [])
     since = state.get("since") if problems and old else (iso(now()) if problems else None)
-    # The same problems are told once a day, not on every run: a link that
-    # changes with each run at GitHub does not make a problem new.
-    same = lambda ps: sorted(re.sub(r"https://\S+", "", p) for p in ps)
-    told = state.get("told")
-    due = same(problems) != same(old) or (problems and (not told or now() - parse_time(told) >= 86400))
-    if due:
-        told = iso(now())
+    result = outcome(problems)
     # problems (ALARM) alone stop the webmail opening encrypted mail; the
     # state, and since when checks could not be done, are there to be shown.
-    result = outcome(problems)
     unverified_since = (state.get("unverified_since") or iso(now())) if result == "UNVERIFIED" else None
     write_public(ALERT, json.dumps({"problems": problems, "since": since, "checked": iso(now()),
                                     "state": result, "unverified": unverified, "unverified_since": unverified_since}))
+    # Keep a receipt per postmaster. Retry only failed deliveries and never
+    # send an all-clear until a complete check passes.
+    announced = state.get("announced", {domain: old for domain in READERS})
+    told = state.get("told")
+    if result != "UNVERIFIED":
+        due = [domain for domain in READERS if notice_changed(announced.get(domain, []), problems)]
+        if due:
+            for domain in tell_postmasters(problems, bool(key_problems), due):
+                announced[domain] = problems
+                told = iso(now())
     write_public(STATE, json.dumps({"ds": ds_ever, "problems": problems, "since": since, "notes": notes, "checked": iso(now()), "told": told,
-                                    "state": result, "unverified": unverified, "unverified_since": unverified_since,
+                                    "state": result, "unverified": unverified, "unverified_since": unverified_since, "announced": announced,
                                     **{k: state[k] for k in ("pins_published", "pins_sites", "pins_before") if k in state}}))
-    if due:
-        tell_postmasters(problems, bool(key_problems))
     for line in problems:
         print("PROBLEM", line)
     for line in unverified:
@@ -731,20 +737,75 @@ def run_server():
 
 
 # ---- In GitHub Actions, and for it.
-def github_unverified(run):
+def notice_changed(previous, current):
+    # A new run URL alone is not a new threat.
+    def identity(items):
+        return sorted(re.sub(r"https://github\.com/legal-machines/reader/actions/runs/\d+", "", p) for p in items)
+    return identity(previous) != identity(current)
+
+
+def completed_checks(runs):
+    # Keep seeing the previous version until the first new check finishes.
+    return [r for r in runs if r.get("head_branch") == "main" and r.get("status") == "completed"
+            and r.get("conclusion") in ("success", "failure")
+            and (r.get("path") == CHECK_PATH or
+                 (r.get("path") == ".github/workflows/watch.yml" and r.get("name") == "Watch"))]
+
+
+def github_unverified(run, read=None):
     """Whether a failed run of the watcher at GitHub failed only at its step
-    Verified (watch.yml): a check it could not do, not a problem it found.
+    Verified: a check it could not do, not a problem it found.
     Anything else, or jobs that cannot be read, is a problem as before."""
     try:
-        jobs = fetch_json(f"https://api.github.com/repos/legal-machines/reader/actions/runs/{int(run['id'])}/jobs").get("jobs", [])
-        failed = [s.get("name") for j in jobs for s in j.get("steps", []) if s.get("conclusion") == "failure"]
-        return failed == ["Verified"]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, urllib.error.URLError):
+        jobs = (read or fetch_json)(f"{RUNS}/{int(run['id'])}/jobs").get("jobs", [])
+        if len(jobs) != 1:
+            return False
+        steps = jobs[0]["steps"]
+        failed = [s.get("name") for s in steps if s.get("conclusion") == "failure"]
+        return failed == ["Verified"] and any(s.get("name") == "Check" and s.get("conclusion") == "success" for s in steps)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, urllib.error.URLError):
         return False
 
 
+def actions_json(url):
+    # The notification job has read-only Actions access. Poll just the
+    # dispatched run, even if a second schedule has fired in the meantime.
+    for attempt_number in range(3):
+        try:
+            body = subprocess.check_output(["gh", "api", url], timeout=15)
+            return json.loads(body)
+        except (subprocess.SubprocessError, ValueError):
+            if attempt_number == 2:
+                raise
+            time.sleep(3)
+
+
+def run_notify(run_id):
+    """The actual check still fails on both outcomes. Only a failure
+    confined to Verified is safe to leave in the log without an alert."""
+    run_id = int(run_id)
+    link = f"https://github.com/legal-machines/reader/actions/runs/{run_id}"
+    print(f"Watch verification: {link}", flush=True)
+    deadline = time.monotonic() + 660
+    while time.monotonic() < deadline:
+        run = actions_json(f"{RUNS}/{run_id}")
+        if run["id"] != run_id or run["path"] != CHECK_PATH or run["head_branch"] != "main":
+            raise RuntimeError("Unexpected Watch run")
+        if run["status"] == "completed":
+            if run["conclusion"] == "success":
+                print("Watch completed all checks.")
+                return 0
+            if run["conclusion"] == "failure" and github_unverified(run, actions_json):
+                print(f"::warning::UNVERIFIED. Check incomplete. See {link}")
+                return 0
+            print(f"::error::Watch alarm or unexpected check failure. Inspect {link}")
+            return 1
+        time.sleep(6)
+    raise TimeoutError("Watch did not finish")
+
+
 def run_github(path):
-    """Exits 0 (OK), 1 (ALARM) or 3 (UNVERIFIED): watch.yml fails the run on
+    """Exits 0 (OK), 1 (ALARM) or 3 (UNVERIFIED): watch-check.yml fails on
     either, at a step of its own."""
     with open(path) as f:
         expected = json.load(f)
@@ -784,6 +845,8 @@ if __name__ == "__main__":
         run_server()
     elif mode == "github" and len(sys.argv) > 2:
         run_github(sys.argv[2])
+    elif mode == "notify" and len(sys.argv) == 3:
+        sys.exit(run_notify(sys.argv[2]))
     elif mode == "expected":
         run_expected()
     else:
