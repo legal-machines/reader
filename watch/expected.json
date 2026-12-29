@@ -1,19 +1,19 @@
 {
- "updated": "2026-12-29T18:05:11Z",
+ "updated": "2026-12-29T18:05:18Z",
  "mail": {
   "https://mail.legalmachines.org": {
-   "/static/app.js": "a86fa311b7eb45c38f603fda9c626dee38a778de17d8a86b7514999a66511356",
-   "/static/app.css": "cc84c48c0df84aee5a3feaf75822f7dac9fca385c7d37b355e9fd2e6153c0275",
-   "/static/work.js": "12a798e47e21d79681869fb4c91b31b5cc0abd566f20ae430183ee7c50990d32",
+   "/static/app.js": "ce282c61a2720b5845a0684d6f5b26e72a618e69c72300b589088755b48436ee",
+   "/static/app.css": "4c866efd8cfadd7e7b1e94ca71225062111cc666ffbea733d5d89797dd520e8d",
+   "/static/work.js": "b7cceaf44827cbe61e010ffb66c4c3f76086c4aa754c82760613a145167ea32e",
    "/static/work.css": "6d3fe4d2c709e7833341d20c4d78efe2454b56d4f1767aeae9c7e2f3edcdc506",
    "/static/deck.js": "26eb677e08f0c1cd1778213b3a6b81a4e64dcae7bb9335116068a42735938274",
    "/static/deck.css": "64405a7dc2a6f20302811d4ad401e02c7a55fe1d93eda07e777d60811945193b",
    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://seal.legalmachines.org https://seal.dzyza.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
   },
   "https://mail.dzyza.com": {
-   "/static/app.js": "a86fa311b7eb45c38f603fda9c626dee38a778de17d8a86b7514999a66511356",
-   "/static/app.css": "cc84c48c0df84aee5a3feaf75822f7dac9fca385c7d37b355e9fd2e6153c0275",
-   "/static/work.js": "12a798e47e21d79681869fb4c91b31b5cc0abd566f20ae430183ee7c50990d32",
+   "/static/app.js": "ce282c61a2720b5845a0684d6f5b26e72a618e69c72300b589088755b48436ee",
+   "/static/app.css": "4c866efd8cfadd7e7b1e94ca71225062111cc666ffbea733d5d89797dd520e8d",
+   "/static/work.js": "b7cceaf44827cbe61e010ffb66c4c3f76086c4aa754c82760613a145167ea32e",
    "/static/work.css": "6d3fe4d2c709e7833341d20c4d78efe2454b56d4f1767aeae9c7e2f3edcdc506",
    "/static/deck.js": "26eb677e08f0c1cd1778213b3a6b81a4e64dcae7bb9335116068a42735938274",
    "/static/deck.css": "64405a7dc2a6f20302811d4ad401e02c7a55fe1d93eda07e777d60811945193b",
