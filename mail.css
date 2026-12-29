@@ -63,6 +63,8 @@ h1:where(:not(.editor *,.signature-editor *)){font-size:var(--t-2xl);font-weight
 button,input,select,textarea{font:inherit;color:inherit}
 input::-webkit-calendar-picker-indicator{display:none!important}
 :focus-visible{outline:3px solid var(--c-primary);outline-offset:2px}
+
+html[data-navigation="react"] .app > main.content[tabindex="-1"]:focus{outline:none}
 [hidden]{display:none!important}
 
 
