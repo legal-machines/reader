@@ -1,40 +1,46 @@
-# From GitHub's side: that GitHub Pages alone serves Seal and the
-# Web Key Directory (DNS at the registries and deSEC, certificates in the CT
-# logs, the files) and that the webmail serves the files it was deployed with
-# (watch/expected.json). cron-job.org starts a run every 10 minutes through
-# the API, with a token limited to this repository's Actions; the schedule
-# here is a fallback, since GitHub starts it only now and then. A run checks
-# once and ends; a problem fails it (step Check), and so does a check that
-# could not be done (step Verified: "not verified" is never all clear).
-# GitHub mails a failed run to the repository's owner, and the mail server's
-# own watch shows it in the webmail, telling the two apart by the step.
-name: Watch
+# Keep the existing cron-job.org dispatch and GitHub's backup schedule.
+# The owner gets failure mail for this workflow. The Actions bot starts
+# the full check so an incomplete check can fail without paging the owner.
+name: Watch alerts
 on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 concurrency:
   group: watch
   cancel-in-progress: false
 jobs:
-  watch:
+  dispatch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    outputs:
+      check_id: ${{ steps.start.outputs.check_id }}
     steps:
-      - name: Check
-        id: check
-        run: |
-          command -v dig >/dev/null || sudo apt-get install -y -qq bind9-dnsutils
-          git clone --quiet --depth 1 "https://github.com/${GITHUB_REPOSITORY}" r
-          # 0 OK, 1 ALARM (fails here), 3 UNVERIFIED (fails at Verified)
-          code=0
-          python3 r/watch/watch.py github r/watch/expected.json || code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          [ "$code" = 0 ] || [ "$code" = 3 ]
-      - name: Verified
+      # No checkout, input or third-party code in the job that can dispatch.
+      - name: Start the independent check
+        id: start
         env:
-          CODE: ${{ steps.check.outputs.code }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$CODE" = 0 ] || { echo "::error::Not verified: some checks could not be done (see the warnings of the step Check)"; exit 1; }
+          id=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            repos/legal-machines/reader/actions/workflows/watch-check.yml/dispatches \
+            -f ref=main --jq '.workflow_run_id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "check_id=$id" >> "$GITHUB_OUTPUT"
+  notify:
+    needs: dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    permissions:
+      actions: read
+    steps:
+      - name: Load the notification rules
+        run: git clone --quiet --depth 1 --branch main https://github.com/legal-machines/reader.git r
+      - name: Alert on a security finding
+        env:
+          CHECK_ID: ${{ needs.dispatch.outputs.check_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 r/watch/watch.py notify "$CHECK_ID"

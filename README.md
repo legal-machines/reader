@@ -348,10 +348,13 @@ secret.
   check could not be done (the network, an API's limit or error, a file or
   `SHA256SUMS` that could not be fetched), which is never taken for all
   clear; or all clear. A file that differs stays a problem when GitHub's
-  history cannot be read. The run here fails on a problem and on "not
-  verified" alike, so GitHub mails its owner either way, apart from the mail
-  server; the mail server's watch tells the two apart and stops the Mail
-  app's encrypted mail only on a problem.
+  history cannot be read. Watch (`watch-check.yml`) fails on a problem
+  and on an incomplete check. Watch alerts (`watch.yml`) starts it with
+  GitHub's bot and follows that exact run. An incomplete check stays in
+  the log without an email. A finding still fails the alert job immediately,
+  even during an outage. A result the job cannot identify also fails it.
+  The mail server reads Watch directly, never the success of the alert job.
+  It stops encrypted mail only on a problem.
 * What the watches cannot do: they see what is served to them, from where
   they ask, and some public records (DNS, the CT logs, our keys). They
   cannot prove what one person's browser was served, so a change served to

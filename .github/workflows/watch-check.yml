@@ -1,0 +1,30 @@
+# The independent security check. Keep its failure visible even when the
+# only finding is an unavailable service. Mail reads this run directly.
+name: Watch
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch-check
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check
+        id: check
+        run: |
+          command -v dig >/dev/null || sudo apt-get install -y -qq bind9-dnsutils
+          git clone --quiet --depth 1 "https://github.com/${GITHUB_REPOSITORY}" r
+          # 0 OK, 1 ALARM (fails here), 3 UNVERIFIED (fails at Verified)
+          code=0
+          python3 r/watch/watch.py github r/watch/expected.json || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 0 ] || [ "$code" = 3 ]
+      - name: Verified
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          [ "$CODE" = 0 ] || { echo "::error::Not verified: some checks could not be done (see the warnings of the step Check)"; exit 1; }
