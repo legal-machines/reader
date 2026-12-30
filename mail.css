@@ -83,7 +83,9 @@ transition:background-color var(--fast) var(--ease);corner-shape:round}
 .icon-button{display:inline-grid;place-items:center;width:var(--h-md);height:var(--h-md);padding:0;border:0;border-radius:var(--r-full);background:transparent;
 color:var(--c-text-2);cursor:pointer;flex:none;list-style:none;transition:background-color var(--fast) var(--ease);corner-shape:round}
 .icon-button::-webkit-details-marker{display:none}
-@media (hover:hover){.icon-button:hover{background:var(--c-hover)}}.icon-button:active{background:var(--c-press)}.icon-button.off{opacity:.38;cursor:default}@media (hover:hover){.icon-button.off:hover{background:transparent}}
+
+@media (hover:hover){.icon-button:hover:where(:not(.top *),.pop-card *){background:var(--c-hover)}}
+.icon-button:active{background:var(--c-press)}.icon-button.off{opacity:.38;cursor:default}@media (hover:hover){.icon-button.off:hover{background:transparent}}
 input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;position:relative;display:inline-grid;place-content:center;flex:none;width:18px;height:18px;margin:0;border:2px solid var(--c-text-2);border-radius:2px;background:transparent;color:var(--c-on-primary);cursor:pointer;transition:background-color var(--fast) var(--ease),border-color var(--fast) var(--ease)}
 input[type=radio]{width:20px;height:20px;border-radius:var(--r-full);corner-shape:round}
 input[type=checkbox]::before,input[type=radio]::before{content:"";position:absolute;inset:-12px;border-radius:var(--r-full);corner-shape:round}
@@ -150,8 +152,7 @@ border-radius:var(--r-lg);background:var(--c-surface);box-shadow:var(--e-3)}
 .sugg svg.i{flex:none;width:20px;height:20px;fill:var(--c-text-2)}.sugg .avatar{flex:none}
 .sugg-group + .sugg-group{margin-top:var(--s-2)}
 .me{display:flex;align-items:center;justify-content:flex-end;gap:var(--s-1);padding-left:var(--s-4)}.me form{display:contents}
-.me-link{display:inline-grid;margin-left:var(--s-2);border-radius:var(--r-full);transition:outline-color var(--fast) var(--ease);corner-shape:round}
-@media (hover:hover){.me-link:hover{outline:4px solid var(--c-hover)}}
+.me-link{display:inline-grid;margin-left:var(--s-2);border-radius:var(--r-full);corner-shape:round}
 .avatar{position:relative;display:inline-grid;place-items:center;flex:none;width:var(--h-sm);height:var(--h-sm);overflow:hidden;border-radius:var(--r-full);
 background:var(--c-primary);color:var(--c-on-primary);font-weight:var(--w-medium);corner-shape:round}
 
@@ -263,7 +264,7 @@ font-weight:var(--w-medium);line-height:var(--h-chip);corner-shape:round}
 .list{padding-bottom:var(--s-2)}
 .row{position:relative;display:grid;grid-template-columns:[check] 42px [star] 32px [imp] 36px [fold] 28px [open] minmax(0,1fr) [end];align-items:center;height:var(--h-md);padding:0 var(--s-4) 0 var(--s-3);
 background:var(--c-read);transition:background-color var(--fast) var(--ease)}
-.row.unread{background:var(--c-surface)}.row.opening{background:var(--c-row-hover)}@media (hover:hover){.row:hover{background:var(--c-row-hover)}}.row:focus-within{z-index:2}.open:focus-visible{outline-offset:-2px}.row:has(> input:checked){background:var(--c-selected)}
+.row.unread{background:var(--c-surface)}.row.opening{background:var(--c-row-hover)}@media (hover:hover){.row:is(:hover,.under-pointer){background:var(--c-row-hover)}}.row:focus-within{z-index:2}.open:focus-visible{outline-offset:-2px}.row:has(> input:checked){background:var(--c-selected)}
 .row > input{grid-column:check;margin:0 var(--s-3)}.row > .star{grid-column:star}.row > .imp{grid-column:imp;margin-left:var(--s-1)}
 .star,.imp{display:inline-grid;place-items:center;width:var(--h-sm);height:var(--h-sm);padding:0;border:0;border-radius:var(--r-full);
 background:transparent;color:var(--c-text-3);cursor:pointer;flex:none;corner-shape:round}
@@ -330,7 +331,7 @@ color:var(--c-text-2);font-size:var(--t-xs);white-space:nowrap}
 
 .quick:has(> .pop[open]){display:flex;z-index:3}
 .row:focus-within .quick{display:flex}.row:focus-within time{visibility:hidden}
-@media (hover:hover){.row:hover .quick{display:flex}.row:hover time{visibility:hidden}}
+@media (hover:hover){.row:is(:hover,.under-pointer) .quick{display:flex}.row:is(:hover,.under-pointer) time{visibility:hidden}}
 .row-avatar{display:none}
 .empty{grid-column:1 / -1;padding:var(--s-9) var(--s-6);text-align:center;color:var(--c-text-2)}
 
@@ -1129,7 +1130,6 @@ body.bare main.card{padding:var(--s-7) var(--s-5);border-radius:var(--r-lg)}body
 .app-link{display:inline-grid;place-items:center;flex:none;width:var(--h-md);height:var(--h-md);border-radius:var(--r-full);text-decoration:none;
 cursor:pointer;corner-shape:round}
 .app-link .app-glyph,.app-link .app-glyph *{pointer-events:none}
-@media (hover:hover){.app-link:hover{background:var(--c-hover)}}
 .app-link .app-glyph{width:28px;height:28px;border-radius:var(--r-sm)}.app-link .app-glyph svg.i{width:18px;height:18px}
 @media (max-width:840px),(max-height:500px) and (hover:none){.me .bell{display:inline-grid}}
 .app-glyph{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:var(--r-md);background:var(--c-brand)}
