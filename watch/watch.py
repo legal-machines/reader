@@ -22,7 +22,7 @@ A problem is any of these:
    legal-machines.github.io;
  - a certificate for seal.<domain> or openpgpkey.<domain> (the Web Key
    Directory, where other people's apps take our keys) in the Certificate Transparency logs
-   (SSLMate's Cert Spotter) whose key GitHub Pages does not serve, half an
+   (Cert Spotter, with crt.sh as a second index) whose key GitHub Pages does not serve, half an
    hour after it was issued: a certificate is what someone who took the name
    would need first;
  - a reader file served other than its repository's SHA256SUMS, unless it is
@@ -48,8 +48,11 @@ check was done and found nothing. A file that differs stays a problem when
 GitHub's history cannot be read: nothing then says a publish is on its way.
 """
 import base64
+import collections
 import datetime
+import email.utils
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -61,6 +64,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 READERS = {"legalmachines.org": ("seal.legalmachines.org", "legal-machines/reader"),
@@ -73,6 +77,8 @@ PAGES_NAME = "legal-machines.github.io."
 PAGES_IPS = ["185.199.108.153", "185.199.109.153", "185.199.110.153", "185.199.111.153"]
 CERT_GRACE = 30 * 60      # GitHub serves a certificate it got within minutes
 CERT_RECENT = 3 * 86400   # older issuances were weighed before
+SPOTTER = "https://api.certspotter.com/v1/issuances?"
+CRT_SH = "https://crt.sh/?"
 SETTLING = 20 * 60        # GitHub Pages and raw.githubusercontent.com caches
 STATE = "/var/lib/mail-status/reader-watch.json"
 ALERT = "/var/lib/mail-status/reader-alert.json"
@@ -111,7 +117,6 @@ def parse_time(text):
 
 
 def retry_after(value):
-    import email.utils
     if re.fullmatch(r"[0-9]{1,6}", value):
         return int(value)
     try:
@@ -125,9 +130,27 @@ def fetch(url, timeout=20):
     A 404 or a rate limit is an answer and is never retried here."""
     global retries_left, retry_wait_left
     req = urllib.request.Request(url, headers={"User-Agent": "mail-reader-watch", "Accept": "application/json, */*"})
+    spotter = url.startswith(SPOTTER)
+    if url.startswith(CRT_SH):
+        # A second index gets one bounded attempt. Never follow a link
+        # from a search result or a redirect to download a certificate.
+        with ct_open(req, timeout=timeout) as r:
+            if r.status != 200:
+                raise ValueError("partial crt.sh response")
+            return bounded_body(r, 65536 if url.startswith(CRT_SH + "d=") else 1024 * 1024), r.headers
+    deadline = time.monotonic() + timeout
     while True:
         pause = RETRY_PAUSE
+        if spotter:
+            timeout = min(12, deadline - time.monotonic())
+            if timeout <= 0:
+                raise TimeoutError("Cert Spotter time limit")
         try:
+            if spotter:
+                with ct_open(req, timeout=timeout) as r:
+                    if r.status != 200:
+                        raise ValueError("partial Cert Spotter response")
+                    return bounded_body(r, 1024 * 1024), r.headers
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read(), r.headers
         except urllib.error.HTTPError as e:
@@ -143,9 +166,28 @@ def fetch(url, timeout=20):
         except OSError:
             if retries_left <= 0 or retry_wait_left < pause:
                 raise
+        if spotter and deadline - time.monotonic() < 1:
+            raise TimeoutError("Cert Spotter time limit")
         retries_left -= 1
         retry_wait_left -= pause
+        deadline += pause
         time.sleep(pause)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def ct_open(req, timeout):
+    return urllib.request.build_opener(NoRedirect).open(req, timeout=timeout)
+
+
+def bounded_body(response, limit):
+    data = response.read(limit + 1)
+    if len(data) > limit or int(response.headers.get("Content-Length", len(data))) != len(data):
+        raise ValueError("invalid CT response length")
+    return data
 
 
 def fetch_json(url):
@@ -259,51 +301,165 @@ def check_dns(domain, ds_required):
 
 
 # ---- Certificates: what the CT logs list against what GitHub Pages serves.
-def served_key(host):
-    """SHA-256 of the public key GitHub Pages serves for the name, asked at
-    GitHub's own addresses (not through DNS)."""
+Certificate = collections.namedtuple("Certificate", "start end key digest serial", defaults=[None])
+CT_ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError,
+             OverflowError, RecursionError, http.client.HTTPException, subprocess.SubprocessError)
+
+
+def certificate(host, der):
+    """Use the same OpenSSL representation for Pages and the CT certificate.
+    A precertificate may have a different file hash but the same public key."""
+    data = subprocess.run(["openssl", "x509", "-inform", "DER", "-noout", "-serial", "-dates", "-pubkey", "-text"],
+                          input=der, capture_output=True, timeout=3, check=True).stdout
+    fields = dict(line.split(b"=", 1) for line in data.splitlines()
+                  if line.startswith((b"serial=", b"notBefore=", b"notAfter=")))
+    names = re.search(rb"(?m)^\s*X509v3 Subject Alternative Name:[ \t]*(?:critical)?\s*\n[ \t]*([^\r\n]+)", data)
+    pub = re.search(rb"(?m)^-----BEGIN PUBLIC KEY-----\n([A-Za-z0-9+/=\n]+)-----END PUBLIC KEY-----$", data)
+    if not names or not pub or b"dns:" + host.encode() not in names[1].lower().split(b", "):
+        raise ValueError("certificate does not cover this name")
+    spki = base64.b64decode(pub[1].replace(b"\n", b""), validate=True)
+    return Certificate(ssl.cert_time_to_seconds(fields[b"notBefore"].decode()),
+                       ssl.cert_time_to_seconds(fields[b"notAfter"].decode()),
+                       hashlib.sha256(spki).hexdigest(), hashlib.sha256(der).hexdigest(),
+                       int(fields[b"serial"], 16))
+
+
+def served_certificate(host):
+    """Ask GitHub's addresses directly, with normal TLS and hostname checks."""
+    if host not in {name for d, (seal, _) in READERS.items() for name in (seal, f"openpgpkey.{d}")}:
+        raise ValueError("unknown Pages name")
+    context = ssl.create_default_context()
     for ip in PAGES_IPS:
         try:
-            with socket.create_connection((ip, 443), timeout=15) as sock:
-                with ssl.create_default_context().wrap_socket(sock, server_hostname=host) as tls:
-                    der = tls.getpeercert(binary_form=True)
+            with socket.create_connection((ip, 443), timeout=4) as sock:
+                with context.wrap_socket(sock, server_hostname=host) as tls:
+                    return certificate(host, tls.getpeercert(binary_form=True))
         except OSError:
             continue
-        pem = ssl.DER_cert_to_PEM_cert(der)
-        key = subprocess.run(["openssl", "x509", "-pubkey", "-noout"], input=pem.encode(), capture_output=True, timeout=30).stdout
-        spki = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "der"], input=key, capture_output=True, timeout=30).stdout
-        if spki:
-            return hashlib.sha256(spki).hexdigest()
-    return None
+    raise OSError("GitHub Pages did not answer")
+
+
+def spotter_certificates(host):
+    # Yield each page as it arrives. A later timeout cannot erase a finding.
+    url = SPOTTER + urllib.parse.urlencode({"domain": host, "expand": "dns_names"})
+    after = ""
+    # Bound network time across all pages. Retry-After sleeps already
+    # have a separate, shared limit for the entire four-host check.
+    deadline, initial_wait = time.monotonic() + 24, retry_wait_left
+    for _ in range(20):
+        remaining = deadline - time.monotonic() + (initial_wait - retry_wait_left)
+        if remaining <= 0:
+            raise TimeoutError("Cert Spotter time limit")
+        data, headers = fetch(url + after, timeout=remaining)
+        page = json.loads(data)
+        if not isinstance(page, list):
+            raise ValueError("invalid Cert Spotter page")
+        if not page:
+            check_ct_headers(headers)
+            return
+        for item in page:
+            start, end = parse_time(item["not_before"]), parse_time(item["not_after"])
+            digest = item.get("cert_sha256") or ""
+            if (not isinstance(item["dns_names"], list) or host not in item["dns_names"] or end <= start
+                    or not re.fullmatch("[0-9a-f]{64}", item["pubkey_sha256"])
+                    or (digest and not re.fullmatch("[0-9a-f]{64}", digest))):
+                raise ValueError("invalid Cert Spotter issuance")
+            yield Certificate(start, end, item["pubkey_sha256"], digest)
+        check_ct_headers(headers)
+        cursor = page[-1]["id"]
+        if not isinstance(cursor, str) or not 1 <= len(cursor) <= 256:
+            raise ValueError("invalid Cert Spotter cursor")
+        after = "&after=" + urllib.parse.quote(cursor, safe="")
+    raise ValueError("more issuances than pages read")
+
+
+def check_ct_headers(headers):
+    if (abs(now() - email.utils.parsedate_to_datetime(headers["Date"]).timestamp()) > 900
+            or not 0 <= int(headers.get("Age", 0)) <= 900 or headers.get("Content-Range")):
+        raise ValueError("stale or partial certificate history")
+
+
+def crt_time(value):
+    # crt.sh serializes UTC timestamps without an offset.
+    t = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return (t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)).timestamp()
+
+
+def crt_certificates(host, live):
+    deadline = time.monotonic() + 18
+
+    def read(query):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("crt.sh budget spent")
+        return fetch(CRT_SH + query, timeout=min(12, left))
+
+    data, headers = read(urllib.parse.urlencode({"q": host, "output": "json", "exclude": "expired"}))
+    rows = json.loads(data)
+    if not isinstance(rows, list) or not 0 < len(rows) < 256:
+        raise ValueError("empty or oversized crt.sh list")
+    # Require evidence for the live certificate and fetch every recent one.
+    # A serial number alone says nothing about the public key.
+    seen = {}
+    for row in rows:
+        number = row["id"]
+        start, end = crt_time(row["not_before"]), crt_time(row["not_after"])
+        if (type(number) is not int or not 0 < number < 2**63 or end <= start
+                or host not in row["name_value"].lower().splitlines()
+                or not re.fullmatch("[0-9a-fA-F]{1,64}", row["serial_number"])):
+            raise ValueError("invalid crt.sh row")
+        serial = int(row["serial_number"], 16)
+        if now() - start >= CERT_RECENT and (start, end, serial) != (live.start, live.end, live.serial):
+            continue
+        if number in seen:
+            if seen[number] != (start, end, serial):
+                raise ValueError("conflicting crt.sh records")
+            continue
+        if len(seen) >= 12:
+            raise ValueError("too many recent certificates")
+        seen[number] = (start, end, serial)
+        body, _ = read(f"d={number}")
+        if body.startswith(b"-----BEGIN CERTIFICATE-----"):
+            body = ssl.PEM_cert_to_DER_cert(body.decode("ascii"))
+        cert = certificate(host, body)
+        if (cert.start, cert.end, cert.serial) != (start, end, serial):
+            raise ValueError("crt.sh record and certificate disagree")
+        yield cert
+    check_ct_headers(headers)
+    if headers.get("Link"):
+        raise ValueError("partial crt.sh list")
 
 
 def check_certificates(host):
-    problems, issuances, after = [], [], None
     try:
-        for _ in range(20):
-            url = f"https://api.certspotter.com/v1/issuances?domain={host}&expand=dns_names" + (f"&after={after}" if after else "")
-            page = fetch_json(url)
-            if not page:
-                break
-            issuances += page
-            after = page[-1]["id"]
-        else:
-            raise ValueError("more issuances than pages read")
-        recent = [i for i in issuances if now() - parse_time(i["not_before"]) < CERT_RECENT]
-    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, urllib.error.URLError) as e:
-        unverified.append(f"{host}: the CT logs could not be read ({error_name(e)})")
-        return problems
-    if not recent:
-        return problems
-    key = served_key(host)
-    if key is None:
-        unverified.append(f"{host}: GitHub Pages did not answer")
-        return problems
-    for i in recent:
-        if i.get("pubkey_sha256") != key and now() - parse_time(i["not_before"]) > CERT_GRACE:
-            problems.append(f"a certificate for {host} was issued on {i['not_before'][:16].replace('T', ' ')} UTC "
-                            f"that GitHub Pages does not serve (crt.sh/?sha256={i.get('cert_sha256', '')})")
-    return problems
+        live = served_certificate(host)
+    except CT_ERRORS as e:
+        unverified.append(f"{host}: GitHub Pages certificate unavailable ({error_name(e)})")
+        return []
+    findings, errors = {}, []
+    for source, records in (("Cert Spotter", spotter_certificates(host)), ("crt.sh", crt_certificates(host, live))):
+        matched = False
+        try:
+            for cert in records:
+                if cert.key == live.key:
+                    matched |= ((cert.start, cert.end) == (live.start, live.end)
+                                and cert.serial in (None, live.serial))
+                elif CERT_GRACE < now() - cert.start < CERT_RECENT:
+                    link = f" (crt.sh/?sha256={cert.digest})" if cert.digest else ""
+                    findings[cert.start, cert.key] = (f"a certificate for {host} was issued on "
+                        f"{iso(cert.start)[:16].replace('T', ' ')} UTC that GitHub Pages does not serve{link}")
+        except CT_ERRORS as e:
+            errors.append(f"{source} {error_name(e)}")
+            continue
+        if not matched:
+            errors.append(f"{source} missing the live certificate")
+            continue
+        if errors:
+            notes.append(f"{host}: {errors[0]}, checked through {source}")
+        break
+    else:
+        unverified.append(f"{host}: CT logs incomplete ({', '.join(errors)})")
+    return list(findings.values())
 
 
 # ---- Files: the reader as served against its repository.
@@ -686,7 +842,6 @@ def tell_postmasters(problems, keys_wrong, domains):
 
 
 def email_date():
-    import email.utils
     return email.utils.formatdate()
 
 
