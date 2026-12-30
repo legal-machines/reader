@@ -77,8 +77,10 @@ SETTLING = 20 * 60        # GitHub Pages and raw.githubusercontent.com caches
 STATE = "/var/lib/mail-status/reader-watch.json"
 ALERT = "/var/lib/mail-status/reader-alert.json"
 PINS = "/var/lib/mail-status/reader-pins.json"  # what this Mac published last (publish.sh), sent here directly
-RUNS = "https://api.github.com/repos/legal-machines/reader/actions/runs"
+ACTIONS = "https://api.github.com/repos/legal-machines/reader/actions"
+RUNS = ACTIONS + "/runs"
 WATCH_RUNS = RUNS + "?branch=main&status=completed&per_page=50"
+CHECK_RUNS = ACTIONS + "/workflows/watch-check.yml/runs?branch=main&status=completed&per_page=30"
 CHECK_PATH = ".github/workflows/watch-check.yml"
 KEYS_URL = "https://raw.githubusercontent.com/legal-machines/reader/main/watch/keys.json"
 ZBASE32 = "ybndrfg8ejkmcpqxot1uwisza345h769"
@@ -130,6 +132,10 @@ def fetch(url, timeout=20):
 
 def fetch_json(url):
     return json.loads(fetch(url)[0])
+
+
+def error_name(error):
+    return f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else type(error).__name__
 
 
 def read_json(path):
@@ -267,7 +273,7 @@ def check_certificates(host):
             raise ValueError("more issuances than pages read")
         recent = [i for i in issuances if now() - parse_time(i["not_before"]) < CERT_RECENT]
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, urllib.error.URLError) as e:
-        unverified.append(f"{host}: the CT logs could not be read ({type(e).__name__})")
+        unverified.append(f"{host}: the CT logs could not be read ({error_name(e)})")
         return problems
     if not recent:
         return problems
@@ -687,25 +693,7 @@ def run_server():
     for domain, seen in ds_seen.items():
         if seen:
             ds_ever[domain] = sorted(set(ds_ever.get(domain, [])) | set(seen))
-    # The watcher at GitHub, which sees this server from outside.
-    # A run checks once, every 10 minutes (cron-job.org starts it), and fails
-    # on a problem, or, at its step Verified, on a check it could not do. A
-    # run cancelled while waiting its turn says nothing; three hours without
-    # a finished check means the watch itself was stopped. The notification
-    # workflow can succeed during an outage. Only the actual checks count.
-    try:
-        runs = fetch_json(WATCH_RUNS).get("workflow_runs", [])
-        done = completed_checks(runs)
-        if done and done[0].get("conclusion") == "failure":
-            if github_unverified(done[0]):
-                unverified.append(f"the watcher at GitHub could not do every check: {done[0].get('html_url', '')}")
-            else:
-                problems.append(f"the watcher at GitHub reports a problem: {done[0].get('html_url', '')}")
-        last = max((parse_time(r.get("updated_at") or r.get("created_at")) for r in done), default=None)
-        if last is None or now() - last >= 3 * 3600:
-            problems.append("the watcher at GitHub has finished no check for three hours: https://github.com/legal-machines/reader/actions/workflows/watch-check.yml")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, urllib.error.URLError) as e:
-        unverified.append(f"the runs of the watcher at GitHub could not be read ({type(e).__name__})")
+    problems += attempt("the watcher at GitHub", [], check_github, state)
     old = state.get("problems", [])
     since = state.get("since") if problems and old else (iso(now()) if problems else None)
     result = outcome(problems)
@@ -726,7 +714,7 @@ def run_server():
                 told = iso(now())
     write_public(STATE, json.dumps({"ds": ds_ever, "problems": problems, "since": since, "notes": notes, "checked": iso(now()), "told": told,
                                     "state": result, "unverified": unverified, "unverified_since": unverified_since, "announced": announced,
-                                    **{k: state[k] for k in ("pins_published", "pins_sites", "pins_before") if k in state}}))
+                                    **{k: state[k] for k in ("pins_published", "pins_sites", "pins_before", "github") if k in state}}))
     for line in problems:
         print("PROBLEM", line)
     for line in unverified:
@@ -745,11 +733,61 @@ def notice_changed(previous, current):
 
 
 def completed_checks(runs):
-    # Keep seeing the previous version until the first new check finishes.
+    # Neither a notification nor a rerun of the retired workflow is a check.
     return [r for r in runs if r.get("head_branch") == "main" and r.get("status") == "completed"
-            and r.get("conclusion") in ("success", "failure")
-            and (r.get("path") == CHECK_PATH or
-                 (r.get("path") == ".github/workflows/watch.yml" and r.get("name") == "Watch"))]
+            and r.get("conclusion") in ("success", "failure") and r.get("path") == CHECK_PATH]
+
+
+def latest_check(url):
+    runs = fetch_json(url)["workflow_runs"]
+    if not isinstance(runs, list):
+        raise ValueError("expected a list of runs")
+    latest = max(((parse_time(r["updated_at"]), int(r["id"]), r["conclusion"] == "failure")
+                  for r in completed_checks(runs)), default=None)
+    if latest and latest[0] > now() + 60:
+        raise ValueError("future completion")
+    return latest
+
+
+def check_github(state):
+    # GitHub has served a week-old repository list alongside a current
+    # workflow list. Either can see a new failure first.
+    views = {}
+    for label, url in (("workflow", CHECK_RUNS), ("repository", WATCH_RUNS)):
+        try:
+            views[label] = latest_check(url)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            notes.append(f"GitHub {label} history unavailable ({error_name(e)})")
+    previous = state.get("github", {})
+    last = previous.get("finished")
+    problem = previous.get("problem")
+    latest = max((view for view in views.values() if view), default=None)
+    if len(views) == 2 and views["workflow"] != views["repository"]:
+        for label, view in views.items():
+            detail = f"run {view[1]} at {iso(view[0])}" if view else "no completed check"
+            notes.append(f"GitHub {label} history: {detail}")
+    if not views:
+        unverified.append("the runs of the watcher at GitHub could not be read")
+    elif last and (not latest or latest[:2] < (last, previous["id"])):
+        # A previous observation bounds the gap. It never gives an all-clear
+        # and a stale response cannot clear an alarm or reset the clock.
+        unverified.append("GitHub returned older checks than already seen")
+    elif not latest and len(views) < 2:
+        unverified.append("GitHub's empty check history could not be confirmed")
+    elif latest:
+        last, number, failed = latest
+        link = f"https://github.com/legal-machines/reader/actions/runs/{number}"
+        problem = None
+        if failed:
+            if github_unverified({"id": number}):
+                unverified.append(f"the watcher at GitHub could not do every check: {link}")
+            else:
+                problem = f"the watcher at GitHub reports a problem: {link}"
+        state["github"] = {"finished": last, "id": number, "problem": problem}
+    problems = [problem] if problem else []
+    if (last is None and len(views) == 2) or (last and views and now() - last >= 3 * 3600):
+        problems.append("the watcher at GitHub has finished no check for three hours: https://github.com/legal-machines/reader/actions/workflows/watch-check.yml")
+    return problems
 
 
 def github_unverified(run, read=None):
