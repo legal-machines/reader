@@ -89,6 +89,8 @@ notes = []
 unverified = []  # checks that could not be done: the run cannot say all is well
 retries_left = 4  # requests tried again in this run (fetch)
 RETRY_PAUSE = 3
+MAX_RETRY_WAIT = 60  # total sleep across a run, within the five-minute host limit
+retry_wait_left = MAX_RETRY_WAIT
 EXIT = {"OK": 0, "ALARM": 1, "UNVERIFIED": 3}
 
 
@@ -108,26 +110,42 @@ def parse_time(text):
     return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
+def retry_after(value):
+    import email.utils
+    if re.fullmatch(r"[0-9]{1,6}", value):
+        return int(value)
+    try:
+        return email.utils.parsedate_to_datetime(value).timestamp() - now()
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
 def fetch(url, timeout=20):
-    """GitHub Pages now and then drops one of the hundred requests of a run,
-    which alone made a run UNVERIFIED and mailed the owner: a request that
-    gets no answer, or a server error, is tried again a few seconds later.
-    An answer such as 404 is not: it says what is there. The few tries left
-    per run keep an outage from stretching a run past its time limit."""
-    global retries_left
+    """Retry a dropped request or server error within this run's budget.
+    A 404 or a rate limit is an answer and is never retried here."""
+    global retries_left, retry_wait_left
     req = urllib.request.Request(url, headers={"User-Agent": "mail-reader-watch", "Accept": "application/json, */*"})
     while True:
+        pause = RETRY_PAUSE
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read(), r.headers
         except urllib.error.HTTPError as e:
-            if e.code < 500 or retries_left <= 0:
+            if e.code < 500 or retries_left <= 0 or retry_wait_left < pause:
                 raise
+            # Cert Spotter sometimes needs longer than three seconds.
+            # Leave this check incomplete rather than retrying too early.
+            if e.code == 503 and e.headers and e.headers.get("Retry-After"):
+                delay = retry_after(e.headers["Retry-After"].strip())
+                if delay is None or delay > retry_wait_left:
+                    raise
+                pause = max(pause, delay)
         except OSError:
-            if retries_left <= 0:
+            if retries_left <= 0 or retry_wait_left < pause:
                 raise
         retries_left -= 1
-        time.sleep(RETRY_PAUSE)
+        retry_wait_left -= pause
+        time.sleep(pause)
 
 
 def fetch_json(url):
