@@ -508,7 +508,7 @@ color:var(--c-text-2);font-size:var(--t-md);cursor:pointer;transition:background
 
 :is(.editor,.signature-editor) table{max-width:100%}:is(.editor,.signature-editor) pre{white-space:pre-wrap}
 :is(.editor,.signature-editor) blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--c-outline-variant);color:var(--c-text-2)}
-:is(.editor,.signature-editor) blockquote:is([style*="border: none"],[style*="border:none"]){color:inherit}
+:is(.editor,.signature-editor) blockquote:is([style*="border: none"],[style*="border:none"],[style*="border-style: none"],[style*="border: medium;"]){color:inherit}
 
 @media (prefers-color-scheme:dark){:is(.editor,.signature-editor) a:link{color:var(--c-primary)}}
 
