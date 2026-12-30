@@ -279,10 +279,7 @@ background:transparent;color:var(--c-text-3);cursor:pointer;corner-shape:round}
 .list.wide .fold-rows,.list.wide .subrows{display:none}
 
 .list-more{display:grid;place-items:center;min-height:64px;padding:0 var(--s-4);color:var(--c-text-3);font-size:var(--t-xs);text-align:center}
-.list-more.loading::before{content:"";width:24px;height:24px;border:3px solid var(--c-surface-4);border-top-color:var(--c-primary);border-radius:var(--r-full);
-animation:spin 800ms linear infinite;corner-shape:round}
-.list-more.failed{color:var(--c-primary);cursor:pointer}
-@keyframes spin{to{transform:rotate(360deg)}}
+.list-more.failed button{min-height:var(--h-lg);color:var(--c-primary);background:none;border:0;cursor:pointer}
 
 .list{position:relative}
 .list[data-swipe-left] .row{touch-action:pan-y pinch-zoom}
