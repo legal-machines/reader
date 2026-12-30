@@ -49,6 +49,7 @@ GitHub's history cannot be read: nothing then says a publish is on its way.
 """
 import base64
 import collections
+import concurrent.futures
 import datetime
 import email.utils
 import hashlib
@@ -77,6 +78,7 @@ PAGES_NAME = "legal-machines.github.io."
 PAGES_IPS = ["185.199.108.153", "185.199.109.153", "185.199.110.153", "185.199.111.153"]
 CERT_GRACE = 30 * 60      # GitHub serves a certificate it got within minutes
 CERT_RECENT = 3 * 86400   # older issuances were weighed before
+CT_SEARCH_TIME = 75       # per domain, including time spent waiting for a retry
 SPOTTER = "https://api.certspotter.com/v1/issuances?"
 CRT_SH = "https://crt.sh/?"
 SETTLING = 20 * 60        # GitHub Pages and raw.githubusercontent.com caches
@@ -95,7 +97,7 @@ notes = []
 unverified = []  # checks that could not be done: the run cannot say all is well
 retries_left = 4  # requests tried again in this run (fetch)
 RETRY_PAUSE = 3
-MAX_RETRY_WAIT = 60  # total sleep across a run, within the five-minute host limit
+MAX_RETRY_WAIT = 60  # non-CT checks. The two CT searches have their own deadlines.
 retry_wait_left = MAX_RETRY_WAIT
 EXIT = {"OK": 0, "ALARM": 1, "UNVERIFIED": 3}
 
@@ -139,10 +141,11 @@ def fetch(url, timeout=20):
                 raise ValueError("partial crt.sh response")
             return bounded_body(r, 65536 if url.startswith(CRT_SH + "d=") else 1024 * 1024), r.headers
     deadline = time.monotonic() + timeout
+    retried = False
     while True:
         pause = RETRY_PAUSE
         if spotter:
-            timeout = min(12, deadline - time.monotonic())
+            timeout = min(16, deadline - time.monotonic())
             if timeout <= 0:
                 raise TimeoutError("Cert Spotter time limit")
         try:
@@ -153,24 +156,26 @@ def fetch(url, timeout=20):
                     return bounded_body(r, 1024 * 1024), r.headers
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read(), r.headers
-        except urllib.error.HTTPError as e:
-            if e.code < 500 or retries_left <= 0 or retry_wait_left < pause:
-                raise
-            # Cert Spotter sometimes needs longer than three seconds.
-            # Leave this check incomplete rather than retrying too early.
-            if e.code == 503 and e.headers and e.headers.get("Retry-After"):
-                delay = retry_after(e.headers["Retry-After"].strip())
-                if delay is None or delay > retry_wait_left:
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError):
+                if e.code < 500:
                     raise
-                pause = max(pause, delay)
-        except OSError:
-            if retries_left <= 0 or retry_wait_left < pause:
-                raise
-        if spotter and deadline - time.monotonic() < 1:
-            raise TimeoutError("Cert Spotter time limit")
-        retries_left -= 1
-        retry_wait_left -= pause
-        deadline += pause
+                if e.code == 503 and e.headers and e.headers.get("Retry-After"):
+                    delay = retry_after(e.headers["Retry-After"].strip())
+                    if delay is None:
+                        raise
+                    pause = max(pause, delay)
+            if spotter:
+                # Keep the retry inside this search, without taking time
+                # or tries away from the checks on the main thread.
+                if retried or pause > 45 or deadline - time.monotonic() < pause + 1:
+                    raise
+                retried = True
+            else:
+                if retries_left <= 0 or retry_wait_left < pause:
+                    raise
+                retries_left -= 1
+                retry_wait_left -= pause
         time.sleep(pause)
 
 
@@ -339,15 +344,15 @@ def served_certificate(host):
     raise OSError("GitHub Pages did not answer")
 
 
-def spotter_certificates(host):
-    # Yield each page as it arrives. A later timeout cannot erase a finding.
-    url = SPOTTER + urllib.parse.urlencode({"domain": host, "expand": "dns_names"})
+def spotter_certificates(domain):
+    # One search covers Seal and the Web Key Directory. Keep the original
+    # order and cursor even when the last row is for another subdomain.
+    url = SPOTTER + urllib.parse.urlencode({"domain": domain, "include_subdomains": "true", "expand": "dns_names"})
     after = ""
-    # Bound network time across all pages. Retry-After sleeps already
-    # have a separate, shared limit for the entire four-host check.
-    deadline, initial_wait = time.monotonic() + 24, retry_wait_left
+    deadline = time.monotonic() + CT_SEARCH_TIME
+    cursors = set()
     for _ in range(20):
-        remaining = deadline - time.monotonic() + (initial_wait - retry_wait_left)
+        remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("Cert Spotter time limit")
         data, headers = fetch(url + after, timeout=remaining)
@@ -360,17 +365,37 @@ def spotter_certificates(host):
         for item in page:
             start, end = parse_time(item["not_before"]), parse_time(item["not_after"])
             digest = item.get("cert_sha256") or ""
-            if (not isinstance(item["dns_names"], list) or host not in item["dns_names"] or end <= start
+            if not isinstance(item["dns_names"], list):
+                raise ValueError("invalid DNS names")
+            names = {name.lower().removesuffix(".") for name in item["dns_names"]}
+            if (not any(name == domain or name.endswith("." + domain) for name in names) or end <= start
                     or not re.fullmatch("[0-9a-f]{64}", item["pubkey_sha256"])
                     or (digest and not re.fullmatch("[0-9a-f]{64}", digest))):
                 raise ValueError("invalid Cert Spotter issuance")
-            yield Certificate(start, end, item["pubkey_sha256"], digest)
+            yield names, Certificate(start, end, item["pubkey_sha256"], digest)
         check_ct_headers(headers)
         cursor = page[-1]["id"]
-        if not isinstance(cursor, str) or not 1 <= len(cursor) <= 256:
+        if not isinstance(cursor, str) or not 1 <= len(cursor) <= 256 or cursor in cursors:
             raise ValueError("invalid Cert Spotter cursor")
+        cursors.add(cursor)
         after = "&after=" + urllib.parse.quote(cursor, safe="")
     raise ValueError("more issuances than pages read")
+
+
+def spotter_history(domain):
+    # Only the two watched names survive this request. A partial page can
+    # still contain a finding, but cannot vouch for either name.
+    matches = {READERS[domain][0]: [], f"openpgpkey.{domain}": []}
+    try:
+        for names, cert in spotter_certificates(domain):
+            for host, records in matches.items():
+                if host in names or "*." + domain in names:
+                    if len(records) >= 512:
+                        raise ValueError("too many watched certificates")
+                    records.append(cert)
+    except CT_ERRORS as e:
+        return matches, error_name(e)
+    return matches, None
 
 
 def check_ct_headers(headers):
@@ -430,14 +455,15 @@ def crt_certificates(host, live):
         raise ValueError("partial crt.sh list")
 
 
-def check_certificates(host):
+def check_certificates(host, history=None):
     try:
         live = served_certificate(host)
     except CT_ERRORS as e:
         unverified.append(f"{host}: GitHub Pages certificate unavailable ({error_name(e)})")
         return []
+    matches, failure = history if history is not None else spotter_history(host.split(".", 1)[1])
     findings, errors = {}, []
-    for source, records in (("Cert Spotter", spotter_certificates(host)), ("crt.sh", crt_certificates(host, live))):
+    for source, records in (("Cert Spotter", matches[host]), ("crt.sh", crt_certificates(host, live))):
         matched = False
         try:
             for cert in records:
@@ -450,6 +476,9 @@ def check_certificates(host):
                         f"{iso(cert.start)[:16].replace('T', ' ')} UTC that GitHub Pages does not serve{link}")
         except CT_ERRORS as e:
             errors.append(f"{source} {error_name(e)}")
+            continue
+        if source == "Cert Spotter" and failure:
+            errors.append(f"{source} {failure}")
             continue
         if not matched:
             errors.append(f"{source} missing the live certificate")
@@ -552,7 +581,7 @@ def check_mail(expected):
     """The webmail's static files and its pages' Content-Security-Policy, as
     they were right after the last deploy (watch/expected.json)."""
     if now() - parse_time(expected["updated"]) < SETTLING:
-        notes.append("the webmail was deployed in the last 20 minutes: its files not checked yet")
+        unverified.append("the webmail was deployed in the last 20 minutes: its files not checked yet")
         return []
     problems = []
     for site, want in expected["mail"].items():
@@ -678,7 +707,7 @@ def key_problem(data, domain, hu, fingerprint, subkeys):
 def check_keys(expected):
     """Our public keys as served, against keys.json (see the top)."""
     if now() - parse_time(expected["updated"]) < SETTLING:
-        notes.append("keys.json changed in the last 20 minutes: keys not checked")
+        unverified.append("keys.json changed in the last 20 minutes: keys not checked")
         return []
     problems = []
     for domain, want in expected["domains"].items():
@@ -778,26 +807,52 @@ def check_pins(state):
     return problems
 
 
-def attempt(what, empty, check, *args):
+def attempt(what, empty, check, *args, pending=None):
     """A check that breaks (a timeout of dig or openssl, an answer of an
     unexpected shape) is a check not done: unverified, not the end of the run."""
+    before = len(unverified)
     try:
-        return check(*args)
+        result = check(*args)
     except Exception as e:
         unverified.append(f"{what}: the check failed ({type(e).__name__})")
-        return empty
+        result = empty
+    if pending is not None:
+        # DNS also returns delegation data. Retain a confirmed finding until
+        # its own check completes, even if an unrelated check succeeds.
+        found = result[0] if isinstance(result, tuple) else result
+        previous = pending.pop(what, [])
+        if len(unverified) != before:
+            for item in previous:
+                if item not in found:
+                    found.append(item)
+            if previous:
+                notes.append(f"{what}: keeping the previous warning until checked")
+        if found:
+            pending[what] = found[:64]
+    return result
 
 
-def check_all(ds_required):
+def check_all(ds_required, pending=None):
     problems, ds_seen = [], {}
-    for domain, (host, repo) in READERS.items():
-        found, seen = attempt(f"{domain} DNS", ([], []), check_dns, domain, ds_required.get(domain, False))
-        problems += found
-        ds_seen[domain] = seen
-        for name in (host, f"openpgpkey.{domain}"):
-            problems += attempt(f"{name} certificates", [], check_certificates, name)
-        problems += attempt(f"{host} files", [], check_files, host, repo)
-        problems += attempt(f"{host}/.well-known/webauthn", [], check_webauthn, host)
+    # Two searches in flight at most. Only the main thread touches findings,
+    # pending warnings, notices and the retry budget of the other checks.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        histories = {domain: pool.submit(spotter_history, domain) for domain in READERS}
+        for domain, (host, repo) in READERS.items():
+            found, seen = attempt(f"{domain} DNS", ([], []), check_dns, domain,
+                                  ds_required.get(domain, False), pending=pending)
+            problems += found
+            ds_seen[domain] = seen
+            problems += attempt(f"{host} files", [], check_files, host, repo, pending=pending)
+            problems += attempt(f"{host}/.well-known/webauthn", [], check_webauthn, host, pending=pending)
+        for domain, (host, _) in READERS.items():
+            names = (host, f"openpgpkey.{domain}")
+            try:
+                history = histories[domain].result()
+            except Exception as error:
+                history = ({name: [] for name in names}, error_name(error))
+            for name in names:
+                problems += attempt(f"{name} certificates", [], check_certificates, name, history, pending=pending)
     return problems, ds_seen
 
 
@@ -852,17 +907,12 @@ def run_server():
     except (OSError, ValueError):
         state = {}
     ds_ever = state.get("ds", {})
-    problems, ds_seen = check_all({d: bool(ds_ever.get(d)) for d in READERS})
-    problems += attempt("the last publish's hashes", [], check_pins, state)
+    pending = state.get("pending", {})
+    problems, ds_seen = check_all({d: bool(ds_ever.get(d)) for d in READERS}, pending)
+    problems += attempt("the last publish's hashes", [], check_pins, state, pending=pending)
     # Our keys against GitHub's copy, never against one kept here.
-    key_problems = []
-    try:
-        wanted = fetch_json(KEYS_URL)
-    except (OSError, ValueError, urllib.error.URLError) as e:
-        unverified.append(f"keys.json could not be read from GitHub ({type(e).__name__}): keys not checked")
-    else:
-        key_problems = attempt("our public keys", [], check_keys, wanted)
-        problems += key_problems
+    key_problems = attempt("our public keys", [], lambda: check_keys(fetch_json(KEYS_URL)), pending=pending)
+    problems += key_problems
     for domain, seen in ds_seen.items():
         if seen:
             ds_ever[domain] = sorted(set(ds_ever.get(domain, [])) | set(seen))
@@ -880,12 +930,19 @@ def run_server():
     announced = state.get("announced", {domain: old for domain in READERS})
     told = state.get("told")
     if result != "UNVERIFIED":
-        due = [domain for domain in READERS if notice_changed(announced.get(domain, []), problems)]
+        due = []
+        for domain in READERS:
+            if notice_changed(announced.get(domain, []), problems):
+                due.append(domain)
+            else:
+                # If only some issues cleared, remember which ones remain.
+                # A return of the resolved issue warrants another notice.
+                announced[domain] = problems
         if due:
             for domain in tell_postmasters(problems, bool(key_problems), due):
                 announced[domain] = problems
                 told = iso(now())
-    write_public(STATE, json.dumps({"ds": ds_ever, "problems": problems, "since": since, "notes": notes, "checked": iso(now()), "told": told,
+    write_public(STATE, json.dumps({"ds": ds_ever, "pending": pending, "problems": problems, "since": since, "notes": notes, "checked": iso(now()), "told": told,
                                     "state": result, "unverified": unverified, "unverified_since": unverified_since, "announced": announced,
                                     **{k: state[k] for k in ("pins_published", "pins_sites", "pins_before", "github") if k in state}}))
     for line in problems:
@@ -899,10 +956,11 @@ def run_server():
 
 # ---- In GitHub Actions, and for it.
 def notice_changed(previous, current):
-    # A new run URL alone is not a new threat.
+    # Mail on new findings or full recovery. A new run URL alone is
+    # not a new threat.
     def identity(items):
-        return sorted(re.sub(r"https://github\.com/legal-machines/reader/actions/runs/\d+", "", p) for p in items)
-    return identity(previous) != identity(current)
+        return {re.sub(r"https://github\.com/legal-machines/reader/actions/runs/\d+", "", p) for p in items}
+    return bool(identity(current) - identity(previous)) if current else bool(previous)
 
 
 def completed_checks(runs):
@@ -950,15 +1008,19 @@ def check_github(state):
     elif latest:
         last, number, failed = latest
         link = f"https://github.com/legal-machines/reader/actions/runs/{number}"
-        problem = None
-        if failed:
-            if github_unverified({"id": number}):
-                unverified.append(f"the watcher at GitHub could not do every check: {link}")
-            else:
-                problem = f"the watcher at GitHub reports a problem: {link}"
+        if not failed:
+            problem = None
+        elif github_unverified({"id": number}):
+            # This proves the workflow is running. It cannot clear a
+            # finding in a previous run. Only success can do that.
+            unverified.append(f"the watcher at GitHub could not do every check: {link}")
+        else:
+            problem = f"the watcher at GitHub reports a problem: {link}"
         state["github"] = {"finished": last, "id": number, "problem": problem}
     problems = [problem] if problem else []
-    if (last is None and len(views) == 2) or (last and views and now() - last >= 3 * 3600):
+    stopped = (last is None and len(views) == 2) or (last and views and now() - last >= 3 * 3600)
+    if stopped or (previous.get("stopped") and not latest):
+        state.setdefault("github", {})["stopped"] = True
         problems.append("the watcher at GitHub has finished no check for three hours: https://github.com/legal-machines/reader/actions/workflows/watch-check.yml")
     return problems
 
