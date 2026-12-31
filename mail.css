@@ -312,8 +312,8 @@ gap:2px var(--s-4);align-items:baseline;height:auto;padding:var(--s-3) var(--s-6
 .row:has(> input:checked) .avatar,.contact-row:has(> input:checked) .avatar{background:var(--c-primary);color:transparent}
 .row:has(> input:checked) .avatar .pic,.contact-row:has(> input:checked) .avatar .pic{opacity:0}
 .row:has(> input:checked) .avatar::after,.contact-row:has(> input:checked) .avatar::after{content:"";position:absolute;inset:0;background:var(--c-on-primary);
--webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E") center/60% no-repeat;
-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E") center/60% no-repeat}
+--picked-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.77 11.18L9.76 14.92L18.19 6.22A1.13 1.13 0 0119.81 7.78L10.61 17.28A1.13 1.13 0 019.03 17.32L4.23 12.82A1.13 1.13 0 015.77 11.18Z'/%3E%3C/svg%3E");
+-webkit-mask:var(--picked-icon) center/60% no-repeat;mask:var(--picked-icon) center/60% no-repeat}
 .open{grid-column:open / end;display:grid;grid-template-columns:[who] var(--w-who) [msg] minmax(0,1fr) [chip] auto [clip] auto [time] auto [end];
 align-items:center;min-width:0;height:100%;color:var(--c-text)}
 .who{grid-column:who;min-width:88px;padding:0 var(--s-4) 0 var(--s-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1130,10 +1130,11 @@ body.bare main.card{padding:var(--s-7) var(--s-5);border-radius:var(--r-lg)}body
 .app-link{display:inline-grid;place-items:center;flex:none;width:var(--h-md);height:var(--h-md);border-radius:var(--r-full);text-decoration:none;
 cursor:pointer;corner-shape:round}
 .app-link .app-glyph,.app-link .app-glyph *{pointer-events:none}
-.app-link .app-glyph{width:28px;height:28px;border-radius:var(--r-sm)}.app-link .app-glyph svg.i{width:18px;height:18px}
+.app-link .app-glyph{width:28px;height:28px}
 @media (max-width:840px),(max-height:500px) and (hover:none){.me .bell{display:inline-grid}}
-.app-glyph{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:var(--r-md);background:var(--c-brand)}
-.app-glyph svg.i{width:24px;height:24px;fill:var(--c-on-brand)}.app-glyph[data-app=calendar]{background:var(--c-brand-calendar)}.app-glyph[data-app=boards]{background:var(--c-brand-boards)}.app-glyph[data-app=clock]{background:var(--c-brand-clock)}.app-glyph[data-app=time]{background:var(--c-brand-time)}.app-glyph[data-app=decks]{background:var(--c-brand-decks)}.app-glyph[data-app=drive]{background:var(--c-brand-drive)}
+.app-glyph{display:inline-grid;grid-template:100% / 100%;place-items:center;flex:none;width:40px;height:40px;border-radius:27%;background:var(--c-brand)}
+.app-glyph svg.i{width:75%;height:75%;fill:var(--c-on-brand)}.app-glyph[data-app=calendar]{background:var(--c-brand-calendar)}.app-glyph[data-app=boards]{background:var(--c-brand-boards)}.app-glyph[data-app=clock]{background:var(--c-brand-clock)}.app-glyph[data-app=time]{background:var(--c-brand-time)}.app-glyph[data-app=decks]{background:var(--c-brand-decks)}.app-glyph[data-app=drive]{background:var(--c-brand-drive)}
+@media (forced-colors:active){.app-glyph svg.i{fill:LinkText}}
 
 .wclock{position:relative;display:flex;flex:none;align-items:center;gap:2px;height:40px;margin-right:var(--s-2);padding:0 3px;border-radius:var(--r-full);
 background:var(--c-surface-2);color:var(--c-text);text-decoration:none;corner-shape:round}
@@ -1196,7 +1197,6 @@ body.lone .top>.me{grid-column:2}
 body.lone .top .search>svg.i{translate:none}
 .top .bell>svg.i{translate:2px 0}
 .top .app-link .app-glyph{width:30px;height:30px}
-.top .app-link .app-glyph svg.i{width:20px;height:20px}
 .top .me>.pop{flex:none}
 .top .app-links{min-width:0;flex:1 1 0;gap:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
 .top .app-links::-webkit-scrollbar{display:none}
