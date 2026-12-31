@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-31T15:41:44Z",
+ "updated": "2026-12-31T15:41:50Z",
  "mail": {
   "https://mail.legalmachines.org": {
-   "/static/app.js": "d24d825be7f1036b551f19ce7b96c39d9f601d1646b24be1d1d3f680d569c609",
+   "/static/app.js": "373d6140410524d63f2f816ad463b2bcfa3781e9caf13d0c3dc56a068e21cec8",
    "/static/app.css": "8522432418124df26014a739f5934946dd9cf02b5dd411a4c286dd730f09e2e7",
    "/static/work.js": "71b77516a43cdeefe162e3e87b47602cda5482beb19752b5bb740d91bb007ce9",
    "/static/work.css": "8765ffa15a2861852fcd4ee90c3efb33b14aea00ea760ecc55505af69bba0db8",
-   "/static/deck.js": "b66573d5f00e8fd02651baea33111b114da8f3838eee13a66b8b33332c73c681",
+   "/static/deck.js": "f68a0609ac4ba5b2472056dae6a563d6e9be17cc041236d4333ea4d19fba79de",
    "/static/deck.css": "dced81267d5360d12a4821ea9a6d3d54122da0c04c9ecdc95a6b77c52df83760",
    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://seal.legalmachines.org https://seal.dzyza.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
   },
   "https://mail.dzyza.com": {
-   "/static/app.js": "d24d825be7f1036b551f19ce7b96c39d9f601d1646b24be1d1d3f680d569c609",
+   "/static/app.js": "373d6140410524d63f2f816ad463b2bcfa3781e9caf13d0c3dc56a068e21cec8",
    "/static/app.css": "8522432418124df26014a739f5934946dd9cf02b5dd411a4c286dd730f09e2e7",
    "/static/work.js": "71b77516a43cdeefe162e3e87b47602cda5482beb19752b5bb740d91bb007ce9",
    "/static/work.css": "8765ffa15a2861852fcd4ee90c3efb33b14aea00ea760ecc55505af69bba0db8",
-   "/static/deck.js": "b66573d5f00e8fd02651baea33111b114da8f3838eee13a66b8b33332c73c681",
+   "/static/deck.js": "f68a0609ac4ba5b2472056dae6a563d6e9be17cc041236d4333ea4d19fba79de",
    "/static/deck.css": "dced81267d5360d12a4821ea9a6d3d54122da0c04c9ecdc95a6b77c52df83760",
    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://seal.legalmachines.org https://seal.dzyza.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
   }
