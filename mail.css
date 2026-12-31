@@ -163,6 +163,27 @@ background:var(--c-primary);color:var(--c-on-primary);font-weight:var(--w-medium
 .avatar .pic.loaded{background:var(--c-surface)}
 
 
+@media (840px < width <= 1200px) and ((min-height:501px) or (hover:hover)){
+.top{grid-template-columns:calc(var(--w-nav) - var(--h-md)) minmax(0,1fr) auto}
+.top .wc{grid-template-columns:auto;justify-items:center;gap:0;padding-inline:var(--s-2)}
+.top .wc .wface{display:none}
+.top .wc b,.top .wc time{grid-column:1}
+.top .wc time{font-size:var(--t-md)}
+.top .search{gap:var(--s-2);padding-inline:var(--s-3)}}
+@media (840px < width <= 1080px){
+.top .me > .icon-button{display:none}
+.top .account-menu .phone-only{display:flex}}
+@media (840px < width <= 960px) and ((min-height:501px) or (hover:hover)){
+.top{grid-template-columns:calc(var(--w-nav) - 2 * var(--h-md)) minmax(0,1fr) auto}
+.top .logo-cell{padding-left:var(--s-2)}
+.top .logo svg.brand-badge{height:var(--s-6)}
+.top .me{padding-left:var(--s-2)}
+.top .me-link,.top .wclock{margin-inline:0}
+.top .wc{padding-inline:calc(var(--s-3) / 2)}
+.top .search{padding-inline:var(--s-2);gap:var(--s-1)}
+.top .search input{font-size:var(--t-md)}}
+
+
 .app{display:grid;grid-template-columns:var(--w-nav) minmax(0,1fr);align-items:start}
 .nav{position:sticky;top:var(--h-top);display:flex;flex-direction:column;height:calc(100dvh - var(--h-top));overflow:auto;padding:var(--s-1) 0 var(--s-4) var(--s-2)}
 
