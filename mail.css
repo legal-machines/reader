@@ -349,7 +349,7 @@ font-weight:var(--w-medium);line-height:var(--h-chip);corner-shape:round}
 #bulk.pane{background:var(--c-read)}
 .row{position:relative;display:grid;grid-template-columns:[check] 42px [star] 32px [imp] 36px [fold] 28px [open] minmax(0,1fr) [end];align-items:center;height:var(--h-md);padding:0 var(--s-4) 0 var(--s-3);
 background:var(--c-read);transition:background-color var(--fast) var(--ease)}
-.row.unread{background:var(--c-surface)}.row.opening{background:var(--c-row-hover)}@media (hover:hover){.row:is(:hover,.under-pointer){background:var(--c-row-hover)}}.row:focus-within{z-index:2}.open:focus-visible{outline-offset:-2px}.row:has(> input:checked){background:var(--c-selected)}
+.row.unread{background:var(--c-surface)}.row.opening{background:var(--c-row-hover)}@media (hover:hover){:where(.list:not(.scrolling)) .row:is(:hover,.under-pointer){background:var(--c-row-hover)}}.row:focus-within{z-index:2}.open:focus-visible{outline-offset:-2px}.row:has(> input:checked){background:var(--c-selected)}
 .row > input{grid-column:check;margin:0 var(--s-3)}.row > .star{grid-column:star}.row > .imp{grid-column:imp;margin-left:var(--s-1)}
 .star,.imp{display:inline-grid;place-items:center;width:var(--h-sm);height:var(--h-sm);padding:0;border:0;border-radius:var(--r-full);
 background:transparent;color:var(--c-text-3);cursor:pointer;flex:none;corner-shape:round}
@@ -412,8 +412,12 @@ color:var(--c-text-2);font-size:var(--t-xs);white-space:nowrap}
 .quick{position:absolute;right:var(--s-3);top:0;bottom:0;display:none;align-items:center;gap:var(--s-1);padding-left:var(--s-2);background:inherit}
 
 .quick:has(> .pop[open]){display:flex;z-index:3}
-.row:focus-within .quick{display:flex}.row:focus-within time{visibility:hidden}
-@media (hover:hover){.row:is(:hover,.under-pointer) .quick{display:flex}.row:is(:hover,.under-pointer) time{visibility:hidden}}
+.quick:focus-within{display:flex}
+
+:where(.list:not(.scrolling)) .row:focus-within .quick{display:flex}
+:where(.list:not(.scrolling)) .row:focus-within:has(> .quick) time{visibility:hidden}
+.list.scrolling .row{transition:none}
+@media (hover:hover){:where(.list:not(.scrolling)) .row:is(:hover,.under-pointer) .quick{display:flex}:where(.list:not(.scrolling)) .row:is(:hover,.under-pointer) time{visibility:hidden}}
 .row-avatar{display:none}
 .empty{grid-column:1 / -1;padding:var(--s-9) var(--s-6);text-align:center;color:var(--c-text-2)}
 
