@@ -44,7 +44,7 @@ const PINS = {
  "link-page.mjs": "f8cf77884aa1dbaa355b2630e5e18c4ee09e76bbdcea7913da7dea4cc56e4d32",
  "link.html": "fe5c68c674f5eb5e8e22d46b1ac0407e4b9c0ecef5ce9d5e2954788082c457bd",
  "link.mjs": "4dfdb9573fc701d9252b45d388e2c1290c9db2b7efc75dafc41ff3abf9e8d701",
- "mail.css": "2bec9c8a7cc9e4f6b6c6d103558f8c7bc7e84427d69d524c6c3faf7b363a00c1",
+ "mail.css": "3536efe6a8b11cd518ef54881a138437787b8ca0cabfc159d12af6e276ef5a82",
  "mark.mjs": "2cfae889e3bb5edd1fdd9bf76598084b925d112799719525ee725087c0783e31",
  "marks.mjs": "54fc92d4e354f04ea0b3f406141d6a0d28cec93626d3e65aafc90069db6624ca",
  "mime.mjs": "785848da2256c9982099bbc1f3dab3b5900dd5c2373d82d312ba79d747485c69",
