@@ -1,6 +1,7 @@
 /* The Mail app's stylesheet, copied by make-styles.py from webmail/src/Assets.h, its rules for narrow windows
    keyed to the window's width as the page tells it (html.narrow, .phone, .wide). Do not edit here. */
 :root{
+--h-bar:64px;--h-pins:0px;--h-filter:0px;--tap:48px;--search-room:calc(100dvh - var(--h-bar));
 --w-clock-cell:74px;--w-clock-min:60px;--w-clock-track:max-content;--h-clock-touch:44px;
 --w-clock-thumb:6px;--clock-share:1;--clock-progress:0;
 --c-clock-night:#1c1c1e;--c-clock-night-text:#f5f5f7;--c-clock-night-code:#aeaeb2;--c-clock-offset:#9a5200;--c-clock-night-offset:#ffb340;
@@ -145,10 +146,18 @@ svg.brand-badge[data-app=drive]{aspect-ratio:508.3/192;border-radius:7.87%/20.83
 .search{display:flex;align-items:center;gap:var(--s-3);height:var(--h-lg);padding:0 var(--s-4);border-radius:var(--r-xl);background:var(--c-surface-3);
 transition:background-color var(--fast) var(--ease)}
 .search:focus-within{background:var(--c-surface);outline:2px solid var(--c-primary-soft);outline-offset:-2px}.search svg.i{fill:var(--c-text-2)}
-.search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font-size:var(--t-lg)}
+.search input[type=search]{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font-size:var(--t-lg)}
+.search input::placeholder{color:var(--c-text-3);opacity:1}
+.applied-filter{display:none}
+.search .search-clear{flex:none}
+.search.filtered input::-webkit-search-cancel-button{display:none}
+@media(min-width:601px){
+.top .search.filtered{padding-right:var(--s-1);gap:var(--s-2)}
+.top .search.filtered:not(.expanded,:focus-within){background:var(--c-warn-soft);color:var(--c-on-warn-soft)}
+.top .search.filtered:not(.expanded,:focus-within) :is(input,svg.i,.search-clear){color:inherit;fill:currentColor}}
 
 .top form.search{position:relative}
-.search-drop{position:absolute;top:calc(100% + var(--s-1));left:0;right:0;z-index:70;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(480px,70vh);padding:var(--s-2);overflow-y:auto;
+.search-drop{position:absolute;top:calc(100% + var(--s-1));left:0;right:0;z-index:70;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(480px,70vh,calc(var(--search-room) - var(--s-4)));padding:var(--s-2);overflow-y:auto;overscroll-behavior:contain;grid-auto-rows:max-content;overflow-wrap:anywhere;
 border-radius:var(--r-lg);background:var(--c-surface);box-shadow:var(--e-3)}
 .search-drop[hidden]{display:none}.search-drop .pop-title{margin:var(--s-1) var(--s-3) var(--s-1)}:root.wide .search-drop{min-width:min(480px,calc(100vw - var(--w-nav) - 2 * var(--s-4)))}
 
@@ -211,18 +220,30 @@ width:calc(var(--w-clock-cell) - 2px);height:34px;margin-inline:1px;border-radiu
 .wc.night{background:var(--c-clock-night);color:var(--c-clock-night-text)}.wc.night b{color:var(--c-clock-night-code)}
 .wc.night sup{color:var(--c-clock-night-offset)}
 @media (max-width:840px),(max-height:500px) and (hover:none){
-:root:has(.top .clock-rail:not([hidden])){--h-top:calc(64px + var(--h-clock-touch))}
-.top:has(.clock-rail:not([hidden])){position:sticky;padding-bottom:calc(var(--h-clock-touch) + var(--s-2))}
-.top .clock-rail{position:absolute;inset:auto var(--s-2) var(--s-1);margin-inline:auto;max-width:calc(100% - var(--s-4))}
+
+:root:has(.top){--h-top:calc(var(--h-bar) + var(--h-pins) + var(--h-filter))}
+:root:has(.top .clock-rail:not([hidden],[data-desktop-only])){--h-pins:var(--h-clock-touch)}
+header.top{padding-bottom:calc(var(--s-2) + var(--h-pins) + var(--h-filter))}
+.top .clock-rail[data-desktop-only]{display:none}
+.top .clock-rail{position:absolute;inset:auto var(--s-2) calc(var(--h-filter) + var(--s-1));margin-inline:auto;max-width:calc(100% - var(--s-4))}
 .clock-rail:not([style]) .wclock{max-width:round(down,100vw - 22px,var(--w-clock-cell))}
-.clock-rail .wclock{height:var(--h-clock-touch)}}
+.clock-rail .wclock{height:var(--h-clock-touch)}
+.top .search-drop .menu-item{min-height:var(--tap)}}
 @media (max-width:600px){
-.top:has(.clock-rail:not([hidden])) .search:is(:focus-within,.expanded){bottom:var(--h-clock-touch)}
-.top:has(.clock-rail:not([hidden])) .search-drop{top:60px}}
+:root:has(.top > .applied-filter){--h-filter:var(--tap)}
+:root:has(.top .search:is(:focus-within,.expanded)){--h-filter:0px;--h-pins:0px}
+.top .search > .search-clear{display:none}
+.top .applied-filter{position:absolute;bottom:2px;inset-inline:var(--s-2);display:flex;align-items:center;
+background:var(--c-warn-soft);color:var(--c-on-warn-soft);border-radius:var(--r-full);corner-shape:round}
+.top .search:is(:focus-within,.expanded) ~ .applied-filter{display:none}
+.applied-filter label{display:flex;align-items:center;min-width:0;gap:var(--s-2);padding-left:var(--s-4);flex:1;height:44px;cursor:text}
+.applied-filter label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
+.applied-filter .search-clear{color:inherit;width:var(--tap);height:44px}
+.applied-filter svg.i{flex:none;fill:currentColor}}
 @media (max-height:500px) and (hover:none){
-:root:has(.top .clock-rail:not([hidden])){--h-top:calc(48px + var(--h-clock-touch))}
-.top:has(.clock-rail:not([hidden])){position:relative;padding-bottom:var(--h-clock-touch)}
-.top:has(.clock-rail:not([hidden])) .search-drop{top:44px}}
+:root:has(.top){--h-bar:48px}
+header.top{position:relative;padding-bottom:calc(var(--h-pins) + var(--h-filter))}
+header.top:has(.search:focus-within,.search.expanded){position:sticky}}
 
 
 .app{display:grid;grid-template-columns:var(--w-nav) minmax(0,1fr);align-items:start}
@@ -1088,7 +1109,7 @@ a.open.lined .subject,a.open.lined .preview,.snippet.lined > svg{visibility:hidd
 @media (max-width:840px),(max-height:500px) and (hover:none){.e2e-slot,.e2e-slot > .compose-frame{min-height:calc(4 * var(--tap) + var(--s-5))}}:root.phone .flow-track{flex-direction:column}:root.phone .flow-stop{padding:var(--s-3)}:root.phone .flow-leg{flex:0 0 52px}:root.phone .flow-leg::before{left:50%;right:auto;top:4px;bottom:8px;border-top:0;border-left:2px solid var(--c-outline-variant)}:root.phone .flow-leg::after{right:auto;left:calc(50% - 5px);top:auto;bottom:2px;border:6px solid transparent;border-top:7px solid var(--c-outline-variant);border-bottom:0}:root.phone .flow-label{flex-direction:row;gap:var(--s-1);padding:2px var(--s-2)}:root.phone .public-top{padding:0 var(--s-4)}:root.phone .public-main{padding:var(--s-1) var(--s-2) var(--s-7)}:root.phone table.plain.who-reads{min-width:0}:root.phone table.plain.who-reads thead{display:none}:root.phone table.plain.who-reads,:root.phone table.plain.who-reads tbody,:root.phone table.plain.who-reads tr{display:block}:root.phone table.plain.who-reads tr{margin-bottom:var(--s-2);padding:var(--s-3) var(--s-4);border-radius:var(--r-md);background:var(--c-surface-2)}:root.phone table.plain.who-reads th[scope=row],:root.phone table.plain.who-reads td{display:block;width:auto;padding:0;background:transparent;border-radius:0}:root.phone table.plain.who-reads th[scope=row]{margin-bottom:var(--s-2);color:var(--c-text);font-weight:var(--w-medium)}:root.phone table.plain.who-reads td{padding:var(--s-1) 0;text-align:left}:root.phone table.plain.who-reads td::before{content:attr(data-label);display:block;color:var(--c-text-2);font-size:var(--t-xs);font-weight:var(--w-regular)}:root.phone .table-scroll{overflow:visible;margin:0;padding:0}
 
 @media (max-width:840px),(max-height:500px) and (hover:none){
-:root{--h-top:64px;--tap:48px}
+:root{--h-top:64px}
 body{padding-bottom:env(safe-area-inset-bottom)}
 .top{position:sticky;top:0;z-index:30;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s-2);padding:var(--s-2) var(--s-2) var(--s-2) 2px;background:var(--c-bg)}
 .logo-cell{min-width:auto;padding-left:0}
@@ -1289,7 +1310,7 @@ linear-gradient(var(--c-outline-variant),var(--c-outline-variant)) center bottom
 .top .search:is(:focus-within,.expanded) input{position:static;opacity:1;cursor:text}
 .top .search:is(:focus-within,.expanded)>.search-back:not([hidden]){display:inline-grid;flex:none;place-items:center;width:var(--tap);height:var(--tap)}
 .top .search:is(:focus-within,.expanded):has(.search-back:not([hidden]))>svg{display:none}
-.top .search-drop{position:fixed;top:calc(var(--h-top) - var(--s-1));left:var(--s-2);right:var(--s-2);max-height:calc(100dvh - var(--h-top) - var(--s-4))}}
+.top .search-drop{max-height:calc(var(--search-room) - var(--s-3) - env(safe-area-inset-bottom))}}
 @media (max-width:447px){.top{--slots:5}}
 @media (max-width:403px){.top{--slots:4}}
 @media (max-width:359px){.top{--slots:3}}
