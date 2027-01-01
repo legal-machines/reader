@@ -1,9 +1,9 @@
 /* The Mail app's stylesheet, copied by make-styles.py from webmail/src/Assets.h, its rules for narrow windows
    keyed to the window's width as the page tells it (html.narrow, .phone, .wide). Do not edit here. */
 :root{
---w-clock-cell:100px;--w-clock-min:60px;--w-clock-track:max-content;--h-clock-touch:44px;
+--w-clock-cell:74px;--w-clock-min:60px;--w-clock-track:max-content;--h-clock-touch:44px;
 --w-clock-thumb:6px;--clock-share:1;--clock-progress:0;
---c-clock-night:#1c1c1e;--c-clock-night-text:#f5f5f7;--c-clock-night-code:#aeaeb2;--c-clock-night-edge:#48484a;--c-clock-offset:#9a5200;--c-clock-night-offset:#ffb340;
+--c-clock-night:#1c1c1e;--c-clock-night-text:#f5f5f7;--c-clock-night-code:#aeaeb2;--c-clock-offset:#9a5200;--c-clock-night-offset:#ffb340;
 --c-bg:#f6f8fc;--c-surface:#fff;--c-surface-2:#f0f4f9;--c-surface-3:#e9eef6;--c-surface-4:#dde3ea;
 --c-text:#1f1f1f;--c-text-2:#444746;--c-text-3:#5f6368;
 --c-primary:#0b57d0;--c-on-primary:#fff;--c-primary-soft:#c2e7ff;--c-on-primary-soft:#001d35;
@@ -179,8 +179,7 @@ background:var(--c-primary);color:var(--c-on-primary);font-weight:var(--w-medium
 .top .logo-cell{padding-left:var(--s-2)}
 .top .logo svg.brand-badge{height:var(--s-6)}
 .top .me-link{margin-inline:0}
-.top .search{padding-inline:var(--s-2);gap:var(--s-1)}
-.top .search input{font-size:var(--t-md)}}
+.top .search{padding-inline:var(--s-2);gap:var(--s-1)}}
 
 
 .clock-rail{position:relative;display:flex;flex:none;align-items:center;width:fit-content;height:var(--h-md);padding:0 3px;border-radius:var(--r-full);
@@ -189,7 +188,8 @@ background:var(--c-surface-2);corner-shape:round}
 overflow:auto hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;color:var(--c-text);text-decoration:none}
 .wclock:focus-visible{outline-offset:-2px;border-radius:var(--r-full)}
 .wclock::-webkit-scrollbar{display:none}
-.clock-rail:not([style]) .wclock{max-width:clamp(100px,100vw - 936px,480px)}
+.clock-rail:not([style]) .wclock{max-width:var(--w-clock-cell);
+max-width:round(down,max(var(--w-clock-cell),100vw - 936px),var(--w-clock-cell))}
 .clock-rail[hidden],.wclock[hidden]{display:none}
 .clock-rail.scrollable .wclock{cursor:grab;user-select:none;-webkit-user-select:none}
 .clock-rail.scrollable .wclock.dragging{cursor:grabbing;scroll-snap-type:none}
@@ -198,23 +198,20 @@ overflow:auto hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
 left:calc(50% - var(--h-sm) / 2 + (var(--h-sm) - var(--w-clock-thumb)) * var(--clock-progress));
 width:var(--w-clock-thumb);height:2px;border-radius:var(--r-full);background:var(--c-outline)}
 @media (hover:hover){.clock-rail:has(.wclock:hover){background:var(--c-surface-3)}}
-.wc{display:inline-grid;flex:none;scroll-snap-align:start;scroll-margin-inline:1px;grid-template-columns:24px auto;column-gap:5px;align-items:center;justify-content:center;
+
+.wc{display:inline-grid;flex:none;scroll-snap-align:start;scroll-margin-inline:1px;justify-items:center;align-content:center;
 width:calc(var(--w-clock-cell) - 2px);height:34px;margin-inline:1px;border-radius:var(--r-full);white-space:nowrap;corner-shape:round}
-.wc .wface{grid-row:1 / 3}.wc b,.wc time{grid-column:2}
-.wc b{align-self:end;color:var(--c-text-2);font-size:9px;font-weight:var(--w-bold);line-height:11px;letter-spacing:.08em}
-.wc time{align-self:start;font-size:17px;font-weight:700;line-height:18px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.wc b{color:var(--c-text-2);font-size:var(--t-3xs);font-weight:var(--w-bold);line-height:11px;letter-spacing:.06em}
+.wc time{font-size:var(--t-lg);font-weight:var(--w-bold);line-height:18px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .wc sup{margin-left:3px;color:var(--c-clock-offset);font-size:9px;line-height:0;letter-spacing:0;vertical-align:baseline}
 
 .wc.night{background:var(--c-clock-night);color:var(--c-clock-night-text)}.wc.night b{color:var(--c-clock-night-code)}
-.wc.night sup{color:var(--c-clock-night-offset)}.wc.night .wface{filter:none}.wc.night .wf-dial{stroke:var(--c-clock-night-edge);stroke-width:1.5}
-.clock-rail.compact .wc{grid-template-columns:auto;justify-items:center;gap:0}
-.clock-rail.compact .wc .wface{display:none}
-.clock-rail.compact .wc :is(b,time){grid-column:1}
-.clock-rail.compact .wc time{font-size:var(--t-md)}
+.wc.night sup{color:var(--c-clock-night-offset)}
 @media (max-width:840px),(max-height:500px) and (hover:none){
 :root:has(.top .clock-rail:not([hidden])){--h-top:calc(64px + var(--h-clock-touch))}
 .top:has(.clock-rail:not([hidden])){position:sticky;padding-bottom:calc(var(--h-clock-touch) + var(--s-2))}
 .top .clock-rail{position:absolute;inset:auto var(--s-2) var(--s-1);margin-inline:auto;max-width:calc(100% - var(--s-4))}
+.clock-rail:not([style]) .wclock{max-width:round(down,100vw - 22px,var(--w-clock-cell))}
 .clock-rail .wclock{height:var(--h-clock-touch)}}
 @media (max-width:600px){
 .top:has(.clock-rail:not([hidden])) .search:is(:focus-within,.expanded){bottom:var(--h-clock-touch)}
@@ -1235,11 +1232,6 @@ cursor:pointer;corner-shape:round}
 .app-glyph{display:inline-grid;grid-template:100% / 100%;place-items:center;flex:none;width:40px;height:40px;border-radius:27%;background:var(--c-brand)}
 .app-glyph svg.i{width:75%;height:75%;fill:var(--c-on-brand)}.app-glyph[data-app=calendar]{background:var(--c-brand-calendar)}.app-glyph[data-app=boards]{background:var(--c-brand-boards)}.app-glyph[data-app=clock]{background:var(--c-brand-clock)}.app-glyph[data-app=time]{background:var(--c-brand-time)}.app-glyph[data-app=decks]{background:var(--c-brand-decks)}.app-glyph[data-app=drive]{background:var(--c-brand-drive)}
 @media (forced-colors:active){.app-glyph svg.i{fill:LinkText}}
-.wface{flex:none;width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
-.wf-dial{fill:#fff;stroke:rgba(0,0,0,.06)}.wface.night .wf-dial{fill:#1c1c1e;stroke:none}
-.wf-tick{stroke:#8e8e93;stroke-width:1;stroke-linecap:round}.wf-tick.major{stroke:#1c1c1e;stroke-width:1.8}.wface.night .wf-tick.major{stroke:#f5f5f7}
-.wf-h,.wf-m{stroke:#1c1c1e;stroke-linecap:round}.wf-h{stroke-width:3.4}.wf-m{stroke-width:2.2}.wface.night :is(.wf-h,.wf-m){stroke:#f5f5f7}
-.wf-pin{fill:#ff9500}
 .app-link{position:relative}.app-link .app-count{position:absolute;top:0;right:-2px;min-width:16px;height:16px;padding:0 var(--s-1);border-radius:var(--r-full);
 background:var(--c-danger);color:var(--c-on-danger);font-size:var(--t-2xs);font-weight:var(--w-medium);line-height:16px;text-align:center;pointer-events:none;corner-shape:round}
 .bell{position:relative}.bell .badge{position:absolute;top:4px;right:2px;min-width:16px;height:16px;padding:0 var(--s-1);border-radius:var(--r-full);background:var(--c-danger);
