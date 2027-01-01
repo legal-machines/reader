@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-01T17:07:03Z",
+ "updated": "2027-01-01T17:07:11Z",
  "mail": {
   "https://mail.legalmachines.org": {
-   "/static/app.js": "dc43d5cba95985595e056cb6a3ca659a641739f97b109831add3ccf83b9155fe",
+   "/static/app.js": "01bc75db5ccc3437e1daa46ebcce3cb2a7cd58b6f59c8cc36274bfc64a15de5b",
    "/static/app.css": "b50913d18e16ee686d12187fb4602542b04f6f82091504323c89c9b82c58bd56",
    "/static/work.js": "8e6b607e1632d5b09b3ee9ab7c4061c9b1857f7b1e217c7a7eacd5a41b563843",
    "/static/work.css": "ad7bfd1658b5e0253a9e0b6f701352fd1f5b92ef6e249c89b8babd35d6bcf8c2",
@@ -11,7 +11,7 @@
    "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' https://seal.legalmachines.org https://seal.dzyza.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
   },
   "https://mail.dzyza.com": {
-   "/static/app.js": "dc43d5cba95985595e056cb6a3ca659a641739f97b109831add3ccf83b9155fe",
+   "/static/app.js": "01bc75db5ccc3437e1daa46ebcce3cb2a7cd58b6f59c8cc36274bfc64a15de5b",
    "/static/app.css": "b50913d18e16ee686d12187fb4602542b04f6f82091504323c89c9b82c58bd56",
    "/static/work.js": "8e6b607e1632d5b09b3ee9ab7c4061c9b1857f7b1e217c7a7eacd5a41b563843",
    "/static/work.css": "ad7bfd1658b5e0253a9e0b6f701352fd1f5b92ef6e249c89b8babd35d6bcf8c2",
