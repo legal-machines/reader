@@ -116,6 +116,9 @@ background:transparent;color:var(--c-text);text-align:left;cursor:pointer;white-
 @media (hover:hover){.menu-item:hover{background:var(--c-hover)}}.menu-item svg.i{fill:var(--c-text-2)}
 .pop-card .field{margin:var(--s-2) var(--s-3) 0}
 
+.list-more{display:grid;place-items:center;min-height:var(--s-9);padding:0 var(--s-4);color:var(--c-text-3);font-size:var(--t-xs);text-align:center}
+.list-more .text{min-height:var(--h-lg);height:auto;white-space:normal}
+
 .schedule-card .schedule-zone{margin:0 var(--s-3) var(--s-2)}.schedule-card .menu-item small{margin-left:auto;padding-left:var(--s-4);color:var(--c-text-3);font-size:var(--t-xs)}
 .schedule-card .your-time-line{margin:var(--s-1) var(--s-3) 0;color:var(--c-text-2);font-size:var(--t-xs)}.pop-card .tonal{justify-self:end;margin:var(--s-2) var(--s-1) var(--s-1)}
 .pop > summary{list-style:none}.pop > summary::-webkit-details-marker{display:none}
@@ -338,9 +341,6 @@ background:transparent;color:var(--c-text-3);cursor:pointer;corner-shape:round}
 .subrows{display:flex;flex-direction:column}.row[hidden] + .subrows{display:none}
 .row.part .who{padding-left:var(--s-6)}.row.part .preview{margin-left:0}
 .list.wide .fold-rows,.list.wide .subrows{display:none}
-
-.list-more{display:grid;place-items:center;min-height:64px;padding:0 var(--s-4);color:var(--c-text-3);font-size:var(--t-xs);text-align:center}
-.list-more.failed button{min-height:var(--h-lg);color:var(--c-primary);background:none;border:0;cursor:pointer}
 
 .list{position:relative}
 .list[data-swipe-left] .row{touch-action:pan-y pinch-zoom}
